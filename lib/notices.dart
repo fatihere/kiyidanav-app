@@ -14,6 +14,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'av_gunu.dart' show AvGunleri;
 import 'badi.dart';
+import 'etkinlik.dart';
 import 'fk_bildirim.dart';
 import 'bait_card.dart';
 import 'config.dart';
@@ -98,7 +99,7 @@ class Notices {
   /// 1.13.2: bunlar da olta makinesi kalama sesiyle çalar (kalama kanalını kullanır); eski
   /// "telefonun sesiyle" kanalı (kiyidanav_topluluk) kaldırılır.
   static const toplulukChannelId = 'kiyidanav_topluluk';
-  static bool toplulukTipi(String t) => t == 'paylas' || t == 'mesaj' || t == 'takip' || t == 'etkilesim';
+  static bool toplulukTipi(String t) => t == 'paylas' || t == 'mesaj' || t == 'takip' || t == 'etkilesim' || t == 'etkinlik' || t == 'etkinlik_grup';
 
   /// Panelde "Olta makinesi bildirim sesi" kapatılırsa telefonun standart sesiyle çalan kanal
   static const plainChannelId = 'kiyidanav_genel';
@@ -458,6 +459,10 @@ class Notices {
         break;
       case 'etkilesim': // 1.17.3: avına beğeni / yorum geldi → KıyıdanPaylaş bildirimleri
         nav?.push(MaterialPageRoute(builder: (_) => const FkBildirimEkrani()));
+        break;
+      case 'etkinlik': // 1.19.0: etkinliğe katılım, güncelleme, yeni etkinlik
+      case 'etkinlik_grup': // 1.19.0: etkinlik grubunda yeni mesaj
+        etkinlikBildirimiAc(nav, n.type, n.target);
         break;
       case 'takip': // 1.13.1: yeni takipçi → Beni takip edenler
         nav?.push(MaterialPageRoute(builder: (_) => const TakipEkrani(sekme: 1)));

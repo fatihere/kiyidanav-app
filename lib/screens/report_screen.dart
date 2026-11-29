@@ -38,6 +38,7 @@ import '../share.dart';
 import '../share_card.dart';
 import '../app_state.dart';
 import '../solunar.dart';
+import '../etkinlik.dart';
 import '../meraya.dart';
 import '../theme.dart';
 import '../weather_icon.dart';
@@ -336,6 +337,8 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
                       ),
                     ],
                 'paylas': () => [_paylasSatiri(f, score, mood, data.sat)],
+                // 1.19.0: Balıkçı buluşmaları (Raporu paylaş'ın hemen altı)
+                'etkinlik': () => [if (fx.etkinlik) const EtkinlikKarti()],
                 // 1.17.0: saatlik av skoru + en olası türler (raporun hemen altı)
                 'saatlik': () => [HavaUyariKarti(f: f), SaatlikSkorKarti(f: f, simdi: now)],
                 'kurallar': () => [if (fx.kurallar) KuralKarti(f: f, bugunSkor: score)],
@@ -371,7 +374,7 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
               };
               final sira = [
                 ...Api.config.meraSira.where(bolumler.containsKey),
-                ...bolumler.keys.where((k) => !Api.config.meraSira.contains(k) && k != 'oneri' && k != 'avgunu' && k != 'saatlik' && k != 'meraya'),
+                ...bolumler.keys.where((k) => !Api.config.meraSira.contains(k) && k != 'oneri' && k != 'avgunu' && k != 'saatlik' && k != 'meraya' && k != 'etkinlik'),
               ];
               // Panelde sırası verilmemişse saatlik skor günlük raporun hemen altında
               if (!sira.contains('saatlik')) {
@@ -383,6 +386,12 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
                 sira.remove('meraya');
                 final i = sira.indexOf('konum');
                 sira.insert(i < 0 ? 0 : i + 1, 'meraya');
+              }
+              // Panelde sırası verilmemişse etkinlik kartı "Raporu paylaş"ın hemen altında
+              if (!Api.config.meraSira.contains('etkinlik')) {
+                sira.remove('etkinlik');
+                final i = sira.indexOf('paylas');
+                sira.insert(i < 0 ? sira.length : i + 1, 'etkinlik');
               }
               // Panelde sırası verilmemişse: Kural oluştur → Av günüm → Mera öner
               for (final yeni in ['avgunu', 'oneri']) {

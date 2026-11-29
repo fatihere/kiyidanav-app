@@ -340,6 +340,8 @@ class Features {
   bool get kategoriFiltre => _on('kategori_filtre');
   // 1.18.0: Mera Bilgisi › Meraya git (yol tarifi, otopark, kamera, kalabalık)
   bool get meraya => _on('meraya');
+  // 1.19.0: üye etkinlikleri (Mera Bilgisi › Raporu paylaş altı)
+  bool get etkinlik => _on('etkinlik');
 }
 
 /// Rapor altındaki açıklama: yalnızca açık olan veri kaynaklarını sayar
