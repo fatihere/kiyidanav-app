@@ -20,6 +20,7 @@ import 'locate.dart';
 import 'av_gunu.dart' show AvGunleri;
 import 'kiyidabiri.dart';
 import 'meralarim.dart';
+import 'mera.dart' show MemberGate;
 import 'mera_oner.dart';
 import 'mera_widget.dart';
 import 'notices.dart';
@@ -219,7 +220,13 @@ class Shell extends StatelessWidget {
           children: [
             const HomeScreen(),
             const ReportScreen(),
-            Api.config.features.fishkrok ? const FishkrokEkrani() : const SearchScreen(),
+            // 1.20.0: KıyıdanPaylaş yalnız üyelere (üye olmayanda akış hiç yüklenmez)
+            Api.config.features.fishkrok
+                ? const MemberGate(
+                    title: 'KıyıdanPaylaş üyelere özel',
+                    message: 'Balıkçıların avlarını görmek, beğenmek, yorum yapmak ve kendi avını paylaşmak için ücretsiz üye ol.',
+                    child: FishkrokEkrani())
+                : const SearchScreen(),
             const CartScreen(),
             const AccountScreen(),
           ],

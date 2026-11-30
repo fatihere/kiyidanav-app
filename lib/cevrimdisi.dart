@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'catches.dart' show CatchService;
 import 'moduller.dart';
 
 /// Çevrimdışı mod (panel → Modüller → Çevrimdışı mod): başarılı yanıtlar telefonda saklanır; internet yokken
@@ -30,11 +31,21 @@ class Cevrimdisi {
 
   static String _anahtar(Uri u) => 'cd_${md5.convert(utf8.encode(u.toString())).toString()}';
 
+  /// 1.20.0: mera, uydu, kesit, av ve topluluk verileri üyelere özel. kiyidanav.com isteklerine üyelik anahtarı
+  /// (X-Av-Anahtar) eklenir; sunucu anahtarsız isteği reddedebilsin. Üye değilse başlık değişmez.
+  static Future<Map<String, String>?> uyeBasligi(Uri u, [Map<String, String>? h]) async {
+    if (!u.host.endsWith('kiyidanav.com') || (h?.containsKey('X-Av-Anahtar') ?? false)) return h;
+    final t = await CatchService.token();
+    if (t == null) return h;
+    return {...?h, 'X-Av-Anahtar': t};
+  }
+
   static Future<http.Response> get(Uri uri,
       {Map<String, String>? headers,
       Duration timeout = const Duration(seconds: 12),
       bool herZaman = false,
       bool sakla = true}) async {
+    headers = await uyeBasligi(uri, headers);
     if (!sakla) return istemci.get(uri, headers: headers).timeout(timeout);
     // 1.19.0: aynı oturumda 10 dakika içinde aynı istek bellekten döner (meralar arasında gidip gelmek anında olur)
     final b = _bellekUygun(uri) ? _bellek[uri.toString()] : null;

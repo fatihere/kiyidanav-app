@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../app_state.dart';
 import '../bait_card.dart';
+import '../mera.dart' show UyeDavetKarti;
 import '../main.dart';
 import '../models.dart';
 import '../notices.dart';
@@ -93,7 +95,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   SliverToBoxAdapter(child: _Announcement(Api.config.announcement)),
                 const SliverToBoxAdapter(child: NoticeBanner()),
                 const SliverToBoxAdapter(child: SizedBox(height: 14)),
-                const SliverToBoxAdapter(child: SeaCard()),
+                // 1.20.0: mera kartı yalnız üyelere; üye olmayana kısa davet (mera verisi hiç yüklenmez)
+                SliverToBoxAdapter(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: memberNotifier,
+                    builder: (_, uye, __) => uye ? const SeaCard() : const UyeDavetKarti(),
+                  ),
+                ),
                 if (snap.connectionState != ConnectionState.done)
                   const SliverToBoxAdapter(
                     child: Padding(
@@ -115,7 +123,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   _title('Kategoriler'),
                   SliverToBoxAdapter(child: _CategoryGrid(data!.categories)),
                   if (Api.config.features.baitCard) const SliverToBoxAdapter(child: BaitCard(max: 4)),
-                  if (Api.config.features.catchList) const SliverToBoxAdapter(child: RecentCatchesStrip()),
+                  if (Api.config.features.catchList)
+                    SliverToBoxAdapter(
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: memberNotifier,
+                        builder: (_, uye, __) => uye ? const RecentCatchesStrip() : const SizedBox.shrink(),
+                      ),
+                    ),
                   for (final s in data.mixed(_camp(data)))
                     SliverToBoxAdapter(
                       child: HomeSectionBox(

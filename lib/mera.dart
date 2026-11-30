@@ -209,6 +209,62 @@ class MemberGate extends StatelessWidget {
       );
 }
 
+/// 1.20.0: Keşfet'te mera kartının yerine üye olmayana gösterilen kısa davet (mera verisi yüklenmez)
+class UyeDavetKarti extends StatelessWidget {
+  final String baslik;
+  final String metin;
+  const UyeDavetKarti({
+    super.key,
+    this.baslik = 'Mera bilgileri üyelere özel',
+    this.metin = 'Deniz durumu, en verimli saatler, kıyı derinliği ve KıyıdanPaylaş için ücretsiz üye ol.',
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Tide.derin, borderRadius: BorderRadius.circular(18)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(color: Tide.turuncu, shape: BoxShape.circle),
+                child: const Icon(Icons.lock_outline, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(baslik,
+                    style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text(metin, style: const TextStyle(color: Color(0xFFBFD6D1), fontSize: 13.5, height: 1.4)),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Tide.turuncu),
+                  onPressed: () => openLogin(context),
+                  child: const Text('Giriş yap'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
+                  onPressed: () => openLogin(context, register: true),
+                  child: const Text('Ücretsiz üye ol'),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      );
+}
+
 /// Kilitli bir bölgeye dokunulduğunda kısa davet
 void showMemberPrompt(BuildContext context, String what) {
   showModalBottomSheet(

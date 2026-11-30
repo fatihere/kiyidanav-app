@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../av_gunu.dart';
 import '../kiyidabiri.dart';
+import '../mera.dart' show UyeDavetKarti;
 import '../api.dart';
 import '../araclar.dart';
 import '../badi.dart';
@@ -35,7 +36,10 @@ class AccountScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Hesabım')),
-      body: ListView(
+      // 1.20.0: üye olmayan yalnız sipariş/hesap bölümlerini görür; mera ve topluluk bölümleri üyelere özel
+      body: ValueListenableBuilder<bool>(
+        valueListenable: memberNotifier,
+        builder: (context, uye, _) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
           Container(
@@ -85,11 +89,13 @@ class AccountScreen extends StatelessWidget {
             _tile(Icons.person_outline, 'Hesap bilgilerim', () => _open(context, 'Hesabım', 'account/account')),
             _tile(Icons.receipt_long_outlined, 'Siparişlerim', () => _open(context, 'Siparişlerim', 'account/order')),
             _tile(Icons.local_shipping_outlined, 'Adreslerim', () => _open(context, 'Adreslerim', 'account/address')),
-            // 1.12.0: topluluk
-            _tile(Icons.account_circle_outlined, 'Profilim (fotoğraf, balıkçı bilgileri)', () => ProfilEkrani.ac(context)),
-            if (Api.config.features.badi) _tile(Icons.groups_outlined, 'Badimi bul', () => BadiEkrani.ac(context)),
-            _tile(Icons.chat_bubble_outline, 'Mesajlarım', () => BadiKutu.ac(context)),
-            _tile(Icons.people_alt_outlined, 'Takip ettiklerim ve takipçilerim', () => TakipEkrani.ac(context)),
+            // 1.12.0: topluluk (1.20.0: yalnız üyelere)
+            if (uye) ...[
+              _tile(Icons.account_circle_outlined, 'Profilim (fotoğraf, balıkçı bilgileri)', () => ProfilEkrani.ac(context)),
+              if (Api.config.features.badi) _tile(Icons.groups_outlined, 'Badimi bul', () => BadiEkrani.ac(context)),
+              _tile(Icons.chat_bubble_outline, 'Mesajlarım', () => BadiKutu.ac(context)),
+              _tile(Icons.people_alt_outlined, 'Takip ettiklerim ve takipçilerim', () => TakipEkrani.ac(context)),
+            ],
             ListenableBuilder(
               listenable: appState,
               builder: (_, __) => _tile(
@@ -100,14 +106,22 @@ class AccountScreen extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 16),
-          if (Araclar.acik().isNotEmpty) ...[
+          if (!uye) ...[
+            const UyeDavetKarti(
+              baslik: 'Üyelere özel bölümler',
+              metin: 'Mera bilgileri, KıyıdanPaylaş, Badimi bul, mesajlar, av araçları, balıkçı düğümleri ve '
+                  'son 7 günün mera raporu ücretsiz üyelikle açılır.',
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (uye && Araclar.acik().isNotEmpty) ...[
             _group([
               for (final (a, m) in Araclar.acik())
                 _tile(a.ikon, Araclar.ad(a, m), () => Araclar.ac(context, a.id, Araclar.ad(a, m))),
             ]),
             const SizedBox(height: 16),
           ],
-          if (Api.config.knots) ...[
+          if (uye && Api.config.knots) ...[
             _group([
               _tile(Icons.gesture, 'Balıkçı düğümleri',
                   () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KnotsScreen()))),
@@ -130,12 +144,14 @@ class AccountScreen extends StatelessWidget {
           ]),
           const SizedBox(height: 16),
           // 1.15.0: son 7 günün hava ve mera raporu (üyelere)
-          _group([
-            _tile(Icons.history, 'Son 7 gün · hava ve mera raporu', () => gecmisRaporAc(context)),
-          ]),
-          const SizedBox(height: 16),
-          // 1.14.0: Kıyıdabiri (görünürlük ve sesli karşılama)
-          const KiyidabiriAyarKarti(),
+          if (uye) ...[
+            _group([
+              _tile(Icons.history, 'Son 7 gün · hava ve mera raporu', () => gecmisRaporAc(context)),
+            ]),
+            const SizedBox(height: 16),
+            // 1.14.0: Kıyıdabiri (görünürlük ve sesli karşılama)
+            const KiyidabiriAyarKarti(),
+          ],
           _group([
             _tile(Icons.notifications_none, 'Bildirimler ve kampanyalar',
                 () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoticesScreen()))),
@@ -163,6 +179,7 @@ class AccountScreen extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: Color(0xFF77766A)),
           ),
         ],
+      ),
       ),
     );
   }

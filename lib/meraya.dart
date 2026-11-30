@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'acilis.dart';
+import 'cevrimdisi.dart';
 import 'sea.dart';
 import 'theme.dart';
 
@@ -121,8 +122,9 @@ class MerayaApi {
   static Future<MerayaOzet> ozet(double lat, double lon, {bool yenile = false}) async {
     final k = _anahtar(lat, lon);
     if (!yenile && _onbellek[k] != null) return _onbellek[k]!;
+    final u = Uri.parse(merayaUrl).replace(queryParameters: {'islem': 'ozet', 'lat': '$lat', 'lon': '$lon'});
     final r = await http
-        .get(Uri.parse(merayaUrl).replace(queryParameters: {'islem': 'ozet', 'lat': '$lat', 'lon': '$lon'}))
+        .get(u, headers: await Cevrimdisi.uyeBasligi(u))
         .timeout(const Duration(seconds: 40));
     final j = jsonDecode(r.body) as Map<String, dynamic>;
     if (j['ok'] != true) throw Exception(j['error'] ?? 'hata');
@@ -140,7 +142,7 @@ class MerayaApi {
   }
 
   static Future<MerayaYogunluk> bildir(double lat, double lon, int seviye) async {
-    final r = await http.post(Uri.parse(merayaUrl), body: {
+    final r = await http.post(Uri.parse(merayaUrl), headers: await Cevrimdisi.uyeBasligi(Uri.parse(merayaUrl)), body: {
       'islem': 'bildir',
       'lat': '$lat',
       'lon': '$lon',

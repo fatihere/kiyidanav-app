@@ -284,7 +284,12 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
             actions: [
               TextButton.icon(
                 style: TextButton.styleFrom(foregroundColor: Tide.zeytinKoyu),
-                onPressed: () => Premium.panel('konum') == PanelDurum.kilitli ? premiumSayfasi(context) : showSpotPicker(context),
+                // 1.20.0: üye olmayan mera listesini de göremez
+                onPressed: () => !memberNotifier.value
+                    ? showMemberPrompt(context, 'Mera seçimi')
+                    : Premium.panel('konum') == PanelDurum.kilitli
+                        ? premiumSayfasi(context)
+                        : showSpotPicker(context),
                 icon: const Icon(Icons.place_outlined),
                 label: const Text('Konum', style: TextStyle(fontWeight: FontWeight.w700)),
               ),

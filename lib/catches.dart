@@ -90,7 +90,7 @@ class CatchService {
   static Future<List<CatchReport>> recent({bool force = false}) async {
     if (!force && _all != null && _at != null && DateTime.now().difference(_at!).inSeconds < 60) return _all!;
     final uri = Uri.parse(AppConfig.apiUrl).replace(queryParameters: {'a': 'avlar'});
-    final r = await http.get(uri, headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 12));
+    final r = await http.get(uri, headers: await Cevrimdisi.uyeBasligi(uri, const {'Accept': 'application/json'})).timeout(const Duration(seconds: 12));
     final j = jsonDecode(utf8.decode(r.bodyBytes));
     if (j is! Map || j['ok'] != true) return _all ?? const [];
     _all = ((j['items'] as List?) ?? const [])
@@ -108,7 +108,7 @@ class CatchService {
   static Future<List<CatchReport>> latest() async {
     if (_son != null && _sonAt != null && DateTime.now().difference(_sonAt!).inSeconds < 60) return _son!;
     final uri = Uri.parse(AppConfig.apiUrl).replace(queryParameters: {'a': 'avlar', 'son': '1'});
-    final r = await http.get(uri, headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 12));
+    final r = await http.get(uri, headers: await Cevrimdisi.uyeBasligi(uri, const {'Accept': 'application/json'})).timeout(const Duration(seconds: 12));
     final j = jsonDecode(utf8.decode(r.bodyBytes));
     if (j is! Map || j['ok'] != true) return _son ?? const [];
     _son = ((j['items'] as List?) ?? const [])
@@ -122,7 +122,7 @@ class CatchService {
       try {
         final r2 = await http
             .get(Uri.parse(AppConfig.apiUrl).replace(queryParameters: {'a': 'avlar', 'saat': '336'}),
-                headers: const {'Accept': 'application/json'})
+                headers: await Cevrimdisi.uyeBasligi(Uri.parse(AppConfig.apiUrl), const {'Accept': 'application/json'}))
             .timeout(const Duration(seconds: 12));
         final j2 = jsonDecode(utf8.decode(r2.bodyBytes));
         if (j2 is Map && j2['ok'] == true) {
