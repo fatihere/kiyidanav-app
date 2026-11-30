@@ -92,6 +92,8 @@ void main() {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
       Cevrimdisi.kullanilan.value = null;
+      Cevrimdisi.bellegiTemizle();
+      Cevrimdisi.klasor = Directory.systemTemp.createTempSync('cd_test');
     });
     final uri = Uri.parse('https://api.open-meteo.com/v1/forecast?latitude=40.9');
 
@@ -108,6 +110,11 @@ void main() {
       expect(Cevrimdisi.kullanilan.value, isNull);
 
       Cevrimdisi.istemci = MockClient((_) async => throw const SocketException('yok'));
+      // 1.19.0: aynı oturumda bellekten döner (internet denenmez)
+      final rb = await Cevrimdisi.get(uri);
+      expect(rb.body, '{"a":1,"ş":"ğ"}');
+      // uygulama yeniden açılmış gibi: bellek boş, kayıt dosyadan gelir
+      Cevrimdisi.bellegiTemizle();
       final r2 = await Cevrimdisi.get(uri);
       expect(r2.body, '{"a":1,"ş":"ğ"}');
       expect(Cevrimdisi.kullanilan.value, isNotNull);
@@ -118,6 +125,7 @@ void main() {
       Cevrimdisi.istemci = MockClient((_) async => http.Response('{"b":2}', 200));
       await Cevrimdisi.get(uri);
       await Future<void>.delayed(const Duration(milliseconds: 50));
+      Cevrimdisi.bellegiTemizle();
       Cevrimdisi.istemci = MockClient((_) async => throw const SocketException('yok'));
       await expectLater(Cevrimdisi.get(uri), throwsA(anything));
     });
@@ -128,6 +136,7 @@ void main() {
       Cevrimdisi.istemci = MockClient((_) async => http.Response('{"ok":true}', 200));
       await Cevrimdisi.get(cfg, herZaman: true);
       await Future<void>.delayed(const Duration(milliseconds: 50));
+      Cevrimdisi.bellegiTemizle();
       Cevrimdisi.istemci = MockClient((_) async => throw const SocketException('yok'));
       final r = await Cevrimdisi.get(cfg, herZaman: true);
       expect(r.body, '{"ok":true}');

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'dart:math' as math;
@@ -61,6 +62,8 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
   final _shotKey = GlobalKey();
   Future<_ReportData>? _future;
   String? _forSpot;
+  /// 1.19.0: uydu / kesit / avlar sonradan gelince rapor yeniden çizilir (ilk çizim yalnız hava + deniz verisini bekler)
+  _ReportData? _tamam;
   bool _sharing = false;
   SeaMood? _mood;
   _ReportData? _widgetData; // ana ekran kartına en son yazılan rapor
@@ -129,22 +132,35 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
   void _ensure(Spot s) {
     if (_forSpot != spotToKey(s)) {
       _forSpot = spotToKey(s);
+      _tamam = null;
       _future = _load(s);
     }
   }
 
-  /// Deniz/hava tahmini + bu meranın son avları + uydu verisi (ek veriler gecikirse rapor beklemez)
+  /// Deniz/hava tahmini + bu meranın son avları + uydu verisi.
+  /// 1.19.0: rapor yalnız hava ve deniz verisini bekler. Uydu (sunucuda ilk istekte 6–7 sn) ve kıyı kesiti
+  /// 0,7 sn içinde gelmediyse rapor onlarsız açılır; gelince kendiliğinden tamamlanır.
   Future<_ReportData> _load(Spot s) async {
     final fx = Api.config.features;
-    final sat = fx.satellite
-        ? SatService.of(s.lat, s.lon).timeout(const Duration(seconds: 10), onTimeout: () => null)
-        : Future<SatInfo?>.value(null);
-    final catches = fx.catchList
-        ? CatchService.forSpot(s.key).timeout(const Duration(seconds: 8), onTimeout: () => const <CatchReport>[])
-        : Future<List<CatchReport>>.value(const []);
-    final info = MeraService.of(s).timeout(const Duration(seconds: 8), onTimeout: () => null);
+    final key = spotToKey(s);
+    final sat = _Gec<SatInfo?>(fx.satellite
+        ? SatService.of(s.lat, s.lon).timeout(const Duration(seconds: 25), onTimeout: () => null)
+        : Future<SatInfo?>.value(null));
+    final catches = _Gec<List<CatchReport>>(fx.catchList
+        ? CatchService.forSpot(s.key).timeout(const Duration(seconds: 10), onTimeout: () => const <CatchReport>[])
+        : Future<List<CatchReport>>.value(const []));
+    final info = _Gec<MeraInfo?>(MeraService.of(s).timeout(const Duration(seconds: 25), onTimeout: () => null));
     final f = await SeaService.fetchWeek(s);
-    return _ReportData(f, await catches, await sat, await info);
+    final hepsi = Future.wait<Object?>([sat.f, catches.f, info.f]).catchError((_) => <Object?>[]);
+    await Future.any([hepsi, Future<void>.delayed(const Duration(milliseconds: 700))]);
+    final ilk = _ReportData(f, catches.v ?? const [], sat.v, info.v);
+    if (!(sat.bitti && catches.bitti && info.bitti)) {
+      unawaited(hepsi.then((_) {
+        if (!mounted || _forSpot != key) return;
+        setState(() => _tamam = _ReportData(f, catches.v ?? const [], sat.v, info.v));
+      }).catchError((_) {}));
+    }
+    return ilk;
   }
 
   Future<void> _share(SpotForecast f, int score, SeaMood mood, SatInfo? sat, [BuildContext? dugme]) async {
@@ -281,10 +297,10 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
             return FutureBuilder<_ReportData>(
             future: _future,
             builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) {
+              if (_tamam == null && snap.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator(color: Tide.zeytin));
               }
-              if (snap.hasError || !snap.hasData) {
+              if (_tamam == null && (snap.hasError || !snap.hasData)) {
                 return Center(
                   child: TextButton(
                     onPressed: () => setState(() => _forSpot = null),
@@ -292,7 +308,7 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
                   ),
                 );
               }
-              final data = snap.data!;
+              final data = _tamam ?? snap.data!;
               final f = data.f;
               final now = DateTime.now();
               final today = f.days.isNotEmpty ? f.days.first : null;
@@ -1000,6 +1016,21 @@ class MoonPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(MoonPainter old) => old.t != t;
+}
+
+/// Sonucu ve bitip bitmediği okunabilen gelecek
+class _Gec<T> {
+  final Future<T> f;
+  T? v;
+  bool bitti = false;
+  _Gec(this.f) {
+    f.then((x) {
+      v = x;
+      bitti = true;
+    }, onError: (_) {
+      bitti = true;
+    });
+  }
 }
 
 class _ReportData {
