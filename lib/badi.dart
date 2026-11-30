@@ -13,6 +13,7 @@ import 'fishkrok.dart' show sikayetNedeniSor;
 import 'harita_secici.dart';
 import 'profil.dart';
 import 'sea.dart';
+import 'linkli_metin.dart';
 import 'sea_card.dart';
 import 'theme.dart';
 import 'topluluk_api.dart';
@@ -1002,7 +1003,10 @@ class _BadiSohbetState extends State<BadiSohbet> {
           if (foto.startsWith('https://')) _fotoEki(foto),
           if (konum != null) _konumEki(LatLng(tDouble(konum['lat']), tDouble(konum['lon'])), ben),
           if (!((foto.isNotEmpty && m['metin'] == '📷 Fotoğraf') || (konum != null && m['metin'] == '📍 Konum')))
-            Text('${m['metin'] ?? ''}', style: TextStyle(color: bekliyor || red ? const Color(0xFF8A4A12) : (ben ? Colors.white : Tide.kaya))),
+            // 1.20.1: bağlantılar tıklanabilir (ör. panelden gönderilen ürün/kampanya bağlantısı)
+            LinkliMetin('${m['metin'] ?? ''}',
+                stil: TextStyle(color: bekliyor || red ? const Color(0xFF8A4A12) : (ben ? Colors.white : Tide.kaya)),
+                linkRengi: ben ? Colors.white : Tide.turuncu),
           if (bekliyor)
             const Text('Yönetici onayı bekliyor', style: TextStyle(fontSize: 10.5, color: Color(0xFF8A4A12))),
           if (red)
