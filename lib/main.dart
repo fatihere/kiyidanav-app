@@ -238,52 +238,120 @@ class Shell extends StatelessWidget {
         builder: (context, __) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
               textScaler: MediaQuery.of(context).textScaler.clamp(maxScaleFactor: 1.0)),
-          child: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-                fontSize: 11.5,
-                letterSpacing: -0.1,
-                fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500)),
+          // 1.21: canlı deniz zeminli, turuncu çerçeveli ve bölmeli alt menü; Mera Bilgisi hep kırmızı
+          child: AltMenu(
+            index: index,
+            onSelect: (i) {
+              if (i == Shell.tabHome) {
+                goHome(); // her basışta ana ekran (en üst) gelir
+              } else {
+                shellTab.value = i;
+              }
+            },
+            items: [
+              const MenuOge(Icons.explore_outlined, Icons.explore, 'Keşfet'),
+              const MenuOge(Icons.set_meal_outlined, Icons.set_meal, 'Mera Bilgisi', vurgu: true),
+              if (Api.config.features.fishkrok)
+                const MenuOge(null, null, 'Paylaş',
+                    ozel: _FishkrokSekmeIkonu(secili: false), ozelSecili: _FishkrokSekmeIkonu(secili: true))
+              else
+                const MenuOge(Icons.search, Icons.search, 'Ara'),
+              MenuOge(Icons.shopping_bag_outlined, Icons.shopping_bag, 'Sepet', rozet: appState.cartCount),
+              const MenuOge(Icons.person_outline, Icons.person, 'Hesabım'),
+            ],
           ),
-          child: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: (i) {
-            if (i == Shell.tabHome) {
-              goHome(); // her basışta ana ekran (en üst) gelir
-            } else {
-              shellTab.value = i;
-            }
-          },
-          backgroundColor: Colors.white,
-          indicatorColor: Tide.somon,
-          destinations: [
-            const NavigationDestination(
-                icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Keşfet'),
-            const NavigationDestination(
-                icon: Icon(Icons.set_meal_outlined), selectedIcon: Icon(Icons.set_meal), label: 'Mera Bilgisi'),
-            if (Api.config.features.fishkrok)
-              const NavigationDestination(icon: _FishkrokSekmeIkonu(secili: false), selectedIcon: _FishkrokSekmeIkonu(secili: true), label: 'Paylaş')
-            else
-              const NavigationDestination(icon: Icon(Icons.search), label: 'Ara'),
-            NavigationDestination(
-                icon: Badge(
-                    isLabelVisible: appState.cartCount > 0,
-                    label: Text('${appState.cartCount}'),
-                    backgroundColor: Tide.turuncu,
-                    child: const Icon(Icons.shopping_bag_outlined)),
-                selectedIcon: const Icon(Icons.shopping_bag),
-                label: 'Sepet'),
-            const NavigationDestination(
-                icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Hesabım'),
-          ],
-        ),
-        ),
         ),
       ),
     );
   }
 }
 
+
+class MenuOge {
+  final IconData? ikon, seciliIkon;
+  final String etiket;
+  final bool vurgu;
+  final int rozet;
+  final Widget? ozel, ozelSecili;
+  const MenuOge(this.ikon, this.seciliIkon, this.etiket,
+      {this.vurgu = false, this.rozet = 0, this.ozel, this.ozelSecili});
+}
+
+/// Çerçeveli, bölmeli alt menü (site turuncusu çerçeve ve bölme çizgileri)
+class AltMenu extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onSelect;
+  final List<MenuOge> items;
+  const AltMenu({super.key, required this.index, required this.onSelect, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final children = <Widget>[];
+    for (var i = 0; i < items.length; i++) {
+      if (i > 0) children.add(const VerticalDivider(width: 1.5, thickness: 1.5, color: Tide.turuncu));
+      children.add(Expanded(child: _oge(items[i], i == index, () => onSelect(i))));
+    }
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 6),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+        height: 62,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Tide.menuUst, Tide.menuAlt]),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Tide.turuncu, width: 2),
+          boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 4))],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+    );
+  }
+
+  Widget _oge(MenuOge o, bool secili, VoidCallback onTap) {
+    Widget ikon = secili
+        ? (o.ozelSecili ?? Icon(o.seciliIkon, color: Colors.white, size: 24))
+        : (o.ozel ?? Icon(o.ikon, color: Colors.white.withValues(alpha: 0.85), size: 24));
+    if (o.rozet > 0) {
+      ikon = Badge(label: Text('${o.rozet}'), backgroundColor: Tide.turuncu, child: ikon);
+    }
+    return Semantics(
+      selected: secili,
+      button: true,
+      label: o.etiket,
+      excludeSemantics: true,
+      child: Material(
+        color: o.vurgu ? (secili ? const Color(0xFFC81E23) : Tide.meraKirmizi) : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              decoration: BoxDecoration(
+                color: secili ? Colors.white.withValues(alpha: 0.22) : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: ikon,
+            ),
+            const SizedBox(height: 3),
+            Text(o.etiket,
+                maxLines: 1,
+                overflow: TextOverflow.visible,
+                softWrap: false,
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    letterSpacing: -0.2,
+                    fontWeight: secili || o.vurgu ? FontWeight.w800 : FontWeight.w500)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
 
 class _FishkrokSekmeIkonu extends StatelessWidget {
   final bool secili;

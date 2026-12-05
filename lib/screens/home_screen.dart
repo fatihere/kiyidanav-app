@@ -9,6 +9,7 @@ import '../mera.dart' show UyeDavetKarti;
 import '../main.dart';
 import '../models.dart';
 import '../notices.dart';
+import '../parilti.dart';
 import '../sea_card.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -48,6 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _future = Api.home();
     homeReset.addListener(_toTop);
+    // Işık geçişi yalnız Keşfet sekmesi açıkken çalışır
+    ParlamaSaati.etkin = () => shellTab.value == Shell.tabHome;
   }
 
   @override
@@ -99,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 SliverToBoxAdapter(
                   child: ValueListenableBuilder<bool>(
                     valueListenable: memberNotifier,
-                    builder: (_, uye, __) => uye ? const SeaCard() : const UyeDavetKarti(),
+                    builder: (_, uye, __) => uye ? SeaCard(onMore: () => shellTab.value = Shell.tabReport) : const UyeDavetKarti(),
                   ),
                 ),
                 if (snap.connectionState != ConnectionState.done)
@@ -369,49 +372,57 @@ class HomeSectionBox extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(
-          decoration: BoxDecoration(
-            color: ui.bolumBaslikZemin,
-            border: child == null ? null : Border(bottom: BorderSide(color: ui.bolumCerceve)),
+        // 1.21: her kategori başlığı kendi renginde bir şerit; üzerinden ortak saatle hafif ışık geçer
+        Parilti(
+          child: Container(
+            decoration: BoxDecoration(gradient: _baslikRengi(title)),
+            padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+            child: Row(children: [
+              if (icon != null) ...[
+                Icon(icon, size: ui.bolumBaslikBoyut + 2, color: Colors.white),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: ui.bolumBaslikBoyut,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                        color: Colors.white)),
+              ),
+              if (onMore != null)
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+                  onPressed: onMore,
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('Tümü', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Icon(Icons.chevron_right, size: 18),
+                  ]),
+                ),
+            ]),
           ),
-          padding: const EdgeInsets.fromLTRB(0, 10, 4, 10),
-          child: Row(children: [
-            Container(
-              width: 5,
-              height: ui.bolumBaslikBoyut + 8,
-              decoration: BoxDecoration(
-                color: ui.bolumBaslikCizgi,
-                borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
-              ),
-            ),
-            const SizedBox(width: 11),
-            if (icon != null) ...[
-              Icon(icon, size: ui.bolumBaslikBoyut + 2, color: ui.bolumBaslikCizgi),
-              const SizedBox(width: 6),
-            ],
-            Expanded(
-              child: Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: ui.bolumBaslikBoyut,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
-                      color: ui.bolumBaslikYazi)),
-            ),
-            if (onMore != null)
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: ui.vurgu, visualDensity: VisualDensity.compact),
-                onPressed: onMore,
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Tümü', style: TextStyle(fontWeight: FontWeight.w700)),
-                  Icon(Icons.chevron_right, size: 18),
-                ]),
-              ),
-          ]),
         ),
         if (child != null) Padding(padding: const EdgeInsets.only(top: 12, bottom: 12), child: child),
       ]),
     );
+  }
+
+  static const _renkler = [
+    [Tide.turuncu, Color(0xFFF79A3B)],
+    [Tide.menuUst, Tide.derinAcik],
+    [Tide.zeytin, Color(0xFF8F8A5A)],
+    [Color(0xFFC0392B), Color(0xFFE5674A)],
+  ];
+
+  /// Aynı başlık hep aynı rengi alır (yeniden çizimde renk değişmez)
+  static LinearGradient _baslikRengi(String baslik) {
+    var h = 0;
+    for (final c in baslik.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    final r = _renkler[h % _renkler.length];
+    return LinearGradient(colors: r);
   }
 }

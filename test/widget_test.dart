@@ -16,7 +16,7 @@ void main() {
     await tester.pumpWidget(const KiyidanAvApp());
     await tester.pump(const Duration(milliseconds: 500));
 
-    final nav = find.byType(NavigationBar);
+    final nav = find.byType(AltMenu);
     expect(nav, findsOneWidget);
     for (final label in ['Keşfet', 'Mera Bilgisi', 'Paylaş', 'Sepet', 'Hesabım']) {
       expect(find.descendant(of: nav, matching: find.text(label)), findsOneWidget, reason: label);

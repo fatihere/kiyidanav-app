@@ -67,9 +67,18 @@ class ProductTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    // 1.21: ürünler birbirinden ayrılsın diye ince çerçeve + hafif gölge
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: const [BoxShadow(color: Color(0x220E3B43), blurRadius: 10, offset: Offset(0, 4))],
+      ),
+      child: Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFD9D3C2), width: 1.5),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.of(context).push(MaterialPageRoute(
@@ -132,6 +141,7 @@ class ProductTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

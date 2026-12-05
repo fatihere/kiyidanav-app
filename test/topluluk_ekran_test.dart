@@ -127,7 +127,7 @@ void main() {
           await bekle(tester, 1);
         }
 
-        final nav = find.byType(NavigationBar);
+        final nav = find.byType(AltMenu);
         Future<void> sekme(String ad) async {
           final f = find.descendant(of: nav, matching: find.text(ad));
           if (f.evaluate().isEmpty) {

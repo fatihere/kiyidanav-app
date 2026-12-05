@@ -21,6 +21,11 @@ class Tide {
   static const yosun = Color(0xFF3F8F4B); // stokta
   static const mercan = Color(0xFFD0342C); // indirim, uyarı
 
+  // 1.21: canlı alt menü (deniz gradyanı), turuncu çerçeve/bölme, kırmızı Mera Bilgisi
+  static const menuUst = Color(0xFF0F7C86);
+  static const menuAlt = Color(0xFF0B5560);
+  static const meraKirmizi = Color(0xFFE5262B);
+
   // Eski adlarla uyumluluk
   static const samandira = turuncu;
   static const kopuk = zemin;
