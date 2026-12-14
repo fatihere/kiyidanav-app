@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../saatlik_karti.dart';
+import '../hava_olaylari.dart';
 import '../hava_uyari.dart';
 import '../ambience.dart';
 import '../av_gunu.dart';
@@ -711,7 +712,7 @@ class _ReportCard extends StatelessWidget {
         ]),
         const SizedBox(height: 6),
         for (var i = 0; i < f.days.length; i++)
-          Premium.gunAcik(i) ? _dayRow(f.days[i]) : _KilitliGun(child: _dayRow(f.days[i])),
+          Premium.gunAcik(i) ? _dayRow(f, f.days[i]) : _KilitliGun(child: _dayRow(f, f.days[i])),
         if (List.generate(f.days.length, Premium.gunAcik).contains(false))
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -804,10 +805,17 @@ class _ReportCard extends StatelessWidget {
   }
 
   /// Bugünün satırı rapor başlığıyla aynı puanı gösterir (başlıkta basınç, akıntı, uydu ve üye avları da var)
-  Widget _dayRow(DayForecast d) => _DayRow(
-      d: d,
-      scoreColor: _scoreColor,
-      skor: DateUtils.isSameDay(d.date, now) ? score : null);
+  Widget _dayRow(SpotForecast f, DayForecast d) {
+    // 1.22: o günün doğa olayları (başlangıç–bitiş saati); olay yoksa rüzgâr/yağış/dalga özeti
+    final olaylar = gunOlaylari(f.tumSaatler, d.date, strait: f.spot.strait);
+    return _DayRow(
+        d: d,
+        scoreColor: _scoreColor,
+        skor: DateUtils.isSameDay(d.date, now) ? score : null,
+        olaylar: olaylar,
+        sakin: sakinSatirlar(f.tumSaatler, d.date, olaylar, strait: f.spot.strait),
+        simdi: now);
+  }
 
   Widget _kiyilamaKutu(String baslik, String deger, Color renk) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -851,7 +859,11 @@ class _DayRow extends StatefulWidget {
   final Color Function(int) scoreColor;
   /// Verilirse (bugün) bu puan gösterilir
   final int? skor;
-  const _DayRow({required this.d, required this.scoreColor, this.skor});
+  final List<HavaOlayi> olaylar;
+  final List<String> sakin;
+  final DateTime? simdi;
+  const _DayRow(
+      {required this.d, required this.scoreColor, this.skor, this.olaylar = const [], this.sakin = const [], this.simdi});
 
   @override
   State<_DayRow> createState() => _DayRowState();
@@ -900,6 +912,17 @@ class _DayRowState extends State<_DayRow> {
               const SizedBox(width: 6),
               _FishRow(FishingScore.fishCount(s), size: 12),
             ]),
+            if (widget.olaylar.isNotEmpty && !_open)
+              Padding(
+                padding: const EdgeInsets.only(left: 72, top: 3),
+                child: Text(
+                  widget.olaylar.take(3).map((o) => '${_olayIkonu(o.tur)} ${o.ad} ${o.aralik(d.date, simdi: widget.simdi)}').join('  ·  ') +
+                      (widget.olaylar.length > 3 ? '  · +${widget.olaylar.length - 3}' : ''),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFFFFE08A), fontSize: 11, height: 1.3, fontWeight: FontWeight.w600),
+                ),
+              ),
             AnimatedSize(
               duration: const Duration(milliseconds: 200),
               alignment: Alignment.topCenter,
@@ -927,6 +950,41 @@ class _DayRowState extends State<_DayRow> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // 1.22: doğa olayları — saat kaçta başlayıp kaça kadar sürecek
+        const Padding(
+          padding: EdgeInsets.only(bottom: 3),
+          child: Text('DOĞA OLAYLARI (BAŞLANGIÇ – BİTİŞ)',
+              style: TextStyle(color: Color(0xFFCFE3E0), fontSize: 10.5, letterSpacing: 1.0, fontWeight: FontWeight.w700)),
+        ),
+        for (final o in widget.olaylar)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 15, child: Text(_olayIkonu(o.tur), style: const TextStyle(fontSize: 12.5))),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(
+                      text: '${o.ad}: ${o.aralik(d.date, simdi: widget.simdi)}',
+                      style: TextStyle(
+                          color: o.seviye >= 2 ? const Color(0xFFFF9C8A) : const Color(0xFFFFE08A), fontWeight: FontWeight.w800)),
+                  TextSpan(text: ' · ${o.ayrinti}'),
+                ]), style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.3)),
+              ),
+            ]),
+          ),
+        for (final t in widget.sakin)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.check_circle_outline, size: 15, color: Color(0xFF8FD3B6)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.3))),
+            ]),
+          ),
+        if (widget.olaylar.isEmpty && widget.sakin.isEmpty)
+          const Text('Saatlik tahmin alınamadı.', style: TextStyle(color: Color(0x99FFFFFF), fontSize: 12)),
+        const Divider(color: Color(0x33FFFFFF), height: 14),
         for (final (icon, text) in lines)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
@@ -1076,3 +1134,15 @@ class CevrimdisiSerit extends StatelessWidget {
     );
   }
 }
+
+/// Doğa olayı simgesi (yazı içinde, renkli emoji)
+String _olayIkonu(String tur) => switch (tur) {
+      'firtina' => '🌪️',
+      'gokgurultu' => '⛈️',
+      'ruzgar' => '💨',
+      'yagmur' => '🌧️',
+      'kar' => '❄️',
+      'dalga' => '🌊',
+      'sis' => '🌫️',
+      _ => '•',
+    };

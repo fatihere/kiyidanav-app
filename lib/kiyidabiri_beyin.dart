@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'balik_rehberi.dart';
+import 'hava_olaylari.dart';
 import 'hava_uyari.dart';
 import 'saatlik_skor.dart';
 import 'config.dart';
@@ -993,6 +994,7 @@ class KiyidabiriBeyin {
             '${_saat(bugun.sunset!.add(const Duration(hours: 1)))}.\n');
       }
       b.write(_saatlikOzet(f, 0));
+      b.write(_olaySatiri(f, DateTime.now()));
     } catch (_) {
       b.write('📍 ${s.name} (${s.side.label})\nDeniz ve hava verisine şu an ulaşamadım.\n');
     }
@@ -1010,6 +1012,14 @@ class KiyidabiriBeyin {
     if (turler.isNotEmpty) b.write('Bu dönem kıyıdan en olası türler: ${turler.join(', ')}.');
     if (m.oneri?.onerenYazisi != null) b.write('\n${m.oneri!.onerenYazisi}.');
     return b.toString().trim();
+  }
+
+  /// 1.22: o günün doğa olayları, başlangıç–bitiş saatiyle
+  String _olaySatiri(SpotForecast f, DateTime gun) {
+    final l = gunOlaylari(f.tumSaatler, gun, strait: f.spot.strait);
+    if (l.isEmpty) return f.tumSaatler.isEmpty ? '' : 'Doğa olayları: belirgin rüzgâr, yağış, kar veya fırtına beklenmiyor.\n';
+    final simdi = DateTime.now();
+    return 'Doğa olayları:\n${l.map((o) => '• ${o.ad} ${o.aralik(gun, simdi: simdi)} (${o.ayrinti})').join('\n')}\n';
   }
 
   static const _gunAdlari = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -1035,6 +1045,7 @@ class KiyidabiriBeyin {
         if (d.rainProb != null && d.rainProb! >= 30) 'yağış ihtimali %${d.rainProb}',
       ];
       if (p.isNotEmpty) b.write('${_buyukHarf(p.join(', '))}.\n');
+      b.write(_olaySatiri(f, d.date));
       if (d.sunrise != null && d.sunset != null) {
         b.write('En verimli saatler: sabah ${_saat(d.sunrise!.subtract(const Duration(hours: 1)))}–'
             '${_saat(d.sunrise!.add(const Duration(hours: 1)))}, akşam ${_saat(d.sunset!.subtract(const Duration(hours: 1)))}–'
@@ -1214,7 +1225,7 @@ class KiyidabiriBeyin {
         sb.write(ihtimal >= 1
             ? '\n$bolge bölgesinde şu dönem kıyıdan sık çıkıyor.'
             : ihtimal > 0
-                ? '\n$bolge bölgesinde ara sıra çıkıyor; sezonu ${b.aylar.map(_ayKisa).join(', ')}.'
+                ? '\n$bolge bölgesinde ara sıra çıkıyor; sezonu ${turAylari(bolge, e.key).map(_ayKisa).join(', ')}.'
                 : '\n$bolge bölgesinde kıyıdan pek beklenmiyor.');
         if (b.not.isNotEmpty) sb.write('\n${b.not}');
         return KbYanit(sb.toString(), niyet: 'balik_${e.key}');

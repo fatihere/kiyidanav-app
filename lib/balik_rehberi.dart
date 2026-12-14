@@ -121,13 +121,42 @@ String balikBolgesi(Spot s) {
   }
 }
 
+/// 1.22: bölgeye özel sezon (genel [BalikBilgi.aylar] yerine). Çanakkale Boğazı ve Kuzey Ege'de çipura
+/// kışın da kıyıdan, özellikle taşlık/midyeli meralarda tutulur (Aralık 2026 Kilitbahir saha bildirimi).
+const bolgeSezon = <String, Map<String, List<int>>>{
+  'Kuzey Ege (Enez–Çanakkale)': {
+    'cupra': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    'lidaki': [6, 7, 8, 9, 10, 11, 12],
+  },
+  'Ege': {
+    'cupra': [1, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  },
+  'Güney Ege': {
+    'cupra': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  },
+  'Akdeniz': {
+    'cupra': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  },
+};
+
+/// Türün o bölgedeki verimli ayları
+List<int> turAylari(String bolge, String tur) => bolgeSezon[bolge]?[tur] ?? baliklar[tur]?.aylar ?? const [];
+
+/// Sezon çarpanı: sezonda 1; sezonun hemen önceki/sonraki ayında 0,7 (geçiş birden kesilmesin); dışında 0,3
+double sezonCarpani(String bolge, String tur, int ay) {
+  final l = turAylari(bolge, tur);
+  if (l.contains(ay)) return 1.0;
+  final once = ay == 1 ? 12 : ay - 1, sonra = ay == 12 ? 1 : ay + 1;
+  return (l.contains(once) || l.contains(sonra)) ? 0.7 : 0.3;
+}
+
 /// Bugünkü av ihtimali puanı: bölgedeki yaygınlık × sezon; av yasağındaki tür en alta düşer
 double avIhtimali(String bolge, String tur, DateTime now) {
   final w = bolgeAgirlik[bolge]?[tur] ?? 0;
   final b = baliklar[tur];
   if (w == 0 || b == null) return 0;
   if (b.yasakta(now)) return 0.1;
-  return w * (b.sezonda(now.month) ? 1.0 : 0.3);
+  return w * sezonCarpani(bolge, tur, now.month);
 }
 
 /// Bölgedeki türler, bugün en olası olandan başlayarak

@@ -510,6 +510,9 @@ class HourForecast {
   final double? seaC;
   final double? currentKmh;
   final double? airC;
+  /// 1.22: saatlik kar (cm) ve WMO hava kodu (sis 45/48, gök gürültüsü 95–99)
+  final double? snowCm;
+  final int? weatherCode;
   const HourForecast(
       {required this.time,
       this.windKmh,
@@ -521,7 +524,9 @@ class HourForecast {
       this.pressureTrend,
       this.seaC,
       this.currentKmh,
-      this.airC});
+      this.airC,
+      this.snowCm,
+      this.weatherCode});
 
   /// Hamle dahil etkin rüzgâr (SeaReport ile aynı kural)
   double? get effectiveWind {
@@ -540,13 +545,16 @@ class SpotForecast {
   final ModelConsensus? consensus;
   /// 1.17.0: şimdiki saatten itibaren saatlik tahmin (en çok 72 saat; alınamazsa boş)
   final List<HourForecast> hours;
+  /// 1.22: bugünün 00:00'ından 7 güne saatlik seri (doğa olaylarının başlangıç–bitiş saatleri için)
+  final List<HourForecast> tumSaatler;
   const SpotForecast(
       {required this.spot,
       required this.now,
       this.days = const [],
       this.pressureTrend,
       this.consensus,
-      this.hours = const []});
+      this.hours = const [],
+      this.tumSaatler = const []});
 }
 
 class SeaService {
@@ -645,7 +653,7 @@ class SeaService {
       'longitude': '${s.lon}',
       'current':
           'temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,precipitation,cloud_cover',
-      'hourly': 'pressure_msl,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,temperature_2m',
+      'hourly': 'pressure_msl,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,temperature_2m,snowfall,weather_code',
       'daily': 'wind_speed_10m_max,wind_gusts_10m_max,precipitation_sum,sunrise,sunset,temperature_2m_max,temperature_2m_min,'
           'weather_code,precipitation_probability_max,wind_direction_10m_dominant',
       'forecast_days': '7',
@@ -746,18 +754,20 @@ class SeaService {
       ));
     }
     // 1.17.0: saatlik seri (şimdiki saatten 72 saat). Deniz serisi saat anahtarıyla eşlenir.
+    // 1.22: tüm seri (bugün 00:00'dan) doğa olayları için tutulur; saatlik kart şimdiki saatten 72 saati kullanır
     final hours = <HourForecast>[];
+    final tum = <HourForecast>[];
     try {
       final mh = (m['hourly'] ?? const {}) as Map;
       final mt = (mh['time'] as List?) ?? const [];
       final denizSaat = <String, int>{for (var i = 0; i < mt.length; i++) '${mt[i]}': i};
       final bas = DateTime(nowKey.year, nowKey.month, nowKey.day, nowKey.hour);
-      for (var i = 0; i < times.length && hours.length < 72; i++) {
+      for (var i = 0; i < times.length; i++) {
         final t = DateTime.tryParse('${times[i]}');
-        if (t == null || t.isBefore(bas)) continue;
+        if (t == null) continue;
         final j = denizSaat['${times[i]}'];
         final pa = _n(_at(press, i)), pb = _n(_at(press, i + 6));
-        hours.add(HourForecast(
+        tum.add(HourForecast(
           time: t,
           windKmh: _n(_at(hourly['wind_speed_10m'], i)),
           gustKmh: _n(_at(hourly['wind_gusts_10m'], i)),
@@ -769,11 +779,15 @@ class SeaService {
           waveM: (s.strait || j == null) ? null : _n(_at(mh['wave_height'], j)),
           seaC: j == null ? null : _n(_at(mh['sea_surface_temperature'], j)),
           currentKmh: j == null ? null : _n(_at(mh['ocean_current_velocity'], j)),
+          snowCm: _n(_at(hourly['snowfall'], i)),
+          weatherCode: _n(_at(hourly['weather_code'], i))?.round(),
         ));
+        if (!t.isBefore(bas) && hours.length < 72) hours.add(tum.last);
       }
     } catch (_) {}
     return SpotForecast(
       hours: hours,
+      tumSaatler: tum,
       spot: s,
       now: SeaReport(
         windKmh: _n(wc['wind_speed_10m']),

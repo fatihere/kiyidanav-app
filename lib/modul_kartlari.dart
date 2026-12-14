@@ -825,10 +825,10 @@ class DenizSeviyesiKarti extends StatefulWidget {
 class _DenizSeviyesiKartiState extends State<DenizSeviyesiKarti> {
   static String? _secili; // son seçilen balık (oturum boyunca)
 
-  /// Panelde "turler" tablosu doluysa o liste, değilse İstanbul için varsayılan liste
+  /// Panelde "turler" tablosu doluysa o liste, değilse varsayılan liste; 1.22: meranın bölgesine göre süzülür ve sıralanır
   List<GelgitTur> get _turler {
     final l = widget.m.l('turler').map(GelgitTur.fromJson).where((t) => t.ad.isNotEmpty).toList();
-    return l.isNotEmpty ? l : gelgitTurleri;
+    return gelgitTurleriMera(widget.spot, widget.now, l.isNotEmpty ? l : gelgitTurleri);
   }
 
   @override

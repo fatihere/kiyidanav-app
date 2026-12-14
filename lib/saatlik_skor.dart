@@ -226,8 +226,8 @@ const turTercihleri = <String, TurTercih>{
   'levrek': TurTercih(_sa, 0.3, 1.2, 35, 10, 20),
   'lufer': TurTercih(_sa, 0.2, 1.0, 30, 12, 20),
   'palamut': TurTercih(_sa, 0.1, 0.8, 30, 14, 22),
-  'cupra': TurTercih(_gn, 0.0, 0.6, 25, 15, 26),
-  'lidaki': TurTercih(_gn, 0.0, 0.5, 25, 16, 27),
+  'cupra': TurTercih(_gn, 0.0, 0.6, 25, 13, 26), // 1.22: Çanakkale kışında su 13–15°C, çipura yine yemlenir
+  'lidaki': TurTercih(_gn, 0.0, 0.5, 25, 14, 27),
   'sargoz': TurTercih(_sa, 0.3, 1.0, 30, 12, 24),
   'karagoz': TurTercih(_gc, 0.0, 0.6, 25, 12, 24),
   'mirmir': TurTercih(_gc, 0.1, 0.7, 25, 18, 28),

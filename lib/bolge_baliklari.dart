@@ -98,7 +98,7 @@ class _BolgeBaliklariKartiState extends State<BolgeBaliklariKarti> {
         const SizedBox(height: 2),
         Text('Asgari boy: ${b.boy} · Limit: ${b.limit} · Kıyıdan ${b.mesafeMin}–${b.mesafeMax} m'
             '${b.yasak != null ? ' · Yasak: ${b.yasakMetni}' : ''}'
-            '${b.sezonda(now.month) ? '' : ' · şu an sezon dışı'}',
+            '${turAylari(bolge, k).contains(now.month) ? '' : ' · şu an sezon dışı'}',
             style: const TextStyle(fontSize: 12, color: Color(0xFF55554B))),
         Text(b.teknik, style: const TextStyle(fontSize: 12.5)),
         if (b.not.isNotEmpty) Text(b.not, style: const TextStyle(fontSize: 12, color: Color(0xFF8A5A1A))),
