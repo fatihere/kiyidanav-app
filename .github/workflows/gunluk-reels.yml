@@ -19,7 +19,7 @@ on:
     - cron: '15 10 * * *'
   # 23.11.2026: bu dosya main'e gönderilince bir kez çalışır (değişiklikten sonra günün videosu hemen üretilsin)
   push:
-    branches: [main, deneme/reels-renk]
+    branches: [main]
     paths: ['.github/workflows/gunluk-reels.yml']
   workflow_dispatch:
     inputs:
