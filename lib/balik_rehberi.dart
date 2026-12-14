@@ -44,7 +44,7 @@ const baliklar = <String, BalikBilgi>{
   'lidaki': BalikBilgi('Lidaki (çipura yavrusu)', 'Çipura asgari boyu 20 cm', 'Boyu tutmayan suya iade',
       'LRF / hafif dip, 2–6 g; midye, boru kurdu, karides; iskele dibi ve kum–kaya geçişi', [6, 7, 8, 9, 10, 11], 3, 30,
       not: '200 g altı çipura: 30–50 g ince lidaki, ~100 g lidaki, 100–180 g kaba lidaki. Çoğu yasal boyun altındadır.'),
-  'lufer': BalikBilgi('Lüfer / Çinekop', '18 cm', '5 kg toplam', 'Spin, kaşık 20–40 g, zoka; akıntılı burunlar', [9, 10, 11, 12], 20, 90),
+  'lufer': BalikBilgi('Lüfer / Çinekop / Sarıkanat', '18 cm', '5 kg toplam', 'Spin, kaşık 20–40 g, zoka; akıntılı burunlar', [9, 10, 11, 12], 20, 90),
   'sargoz': BalikBilgi('Sargoz', '21 cm', '5 kg toplam', 'LRF / hafif dip; midye, karides, boru kurdu; kayalık dibi', [1, 2, 3, 4, 10, 11, 12], 2, 25),
   'karagoz': BalikBilgi('Karagöz', '18 cm', '5 kg toplam', 'LRF, şamandıra; gece kayalık kenarı, karides', [1, 2, 3, 4, 5, 9, 10, 11, 12], 2, 20),
   'mirmir': BalikBilgi('Mırmır', 'Tebliğde boy sınırı yok', '5 kg toplam', 'Surf / dip; kum zeminde gece, boru kurdu, mamun', [5, 6, 7, 8, 9, 10], 5, 40),
@@ -121,33 +121,53 @@ String balikBolgesi(Spot s) {
   }
 }
 
-/// 1.22: bölgeye özel sezon (genel [BalikBilgi.aylar] yerine). Çanakkale Boğazı ve Kuzey Ege'de çipura
-/// kışın da kıyıdan, özellikle taşlık/midyeli meralarda tutulur (Aralık 2026 Kilitbahir saha bildirimi).
-const bolgeSezon = <String, Map<String, List<int>>>{
-  'Kuzey Ege (Enez–Çanakkale)': {
-    'cupra': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-    'lidaki': [6, 7, 8, 9, 10, 11, 12],
-  },
-  'Ege': {
-    'cupra': [1, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-  },
-  'Güney Ege': {
-    'cupra': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-  },
-  'Akdeniz': {
-    'cupra': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-  },
-};
+/// 1.22: bölgeye özel sezon (genel [BalikBilgi.aylar] yerine). Şimdilik boş; saha bilgisiyle doldurulur.
+/// (Aralık 2026 Kilitbahir saha bildirimi: çipura ve mırmır Aralık'ta kıyıdan yok denecek kadar az — genel sezon doğru.)
+const bolgeSezon = <String, Map<String, List<int>>>{};
 
 /// Türün o bölgedeki verimli ayları
 List<int> turAylari(String bolge, String tur) => bolgeSezon[bolge]?[tur] ?? baliklar[tur]?.aylar ?? const [];
 
-/// Sezon çarpanı: sezonda 1; sezonun hemen önceki/sonraki ayında 0,7 (geçiş birden kesilmesin); dışında 0,3
-double sezonCarpani(String bolge, String tur, int ay) {
-  final l = turAylari(bolge, tur);
-  if (l.contains(ay)) return 1.0;
-  final once = ay == 1 ? 12 : ay - 1, sonra = ay == 12 ? 1 : ay + 1;
-  return (l.contains(once) || l.contains(sonra)) ? 0.7 : 0.3;
+/// Sezon çarpanı: sezonda 1, dışında 0,3
+double sezonCarpani(String bolge, String tur, int ay) => turAylari(bolge, tur).contains(ay) ? 1.0 : 0.3;
+
+/// Bölgede popüler (yaygınlık ≥ 2) olup sezonu bittiği ya da av yasağında olduğu için şu an çıkma ihtimali düşük türler
+class SezonuBiten {
+  final String tur;
+  final String neden; // "Sezonu Kasım'da bitti · yeniden Ağustos'ta"
+  const SezonuBiten(this.tur, this.neden);
+}
+
+const _ayAd = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const _ayEk = ['', 'ta', 'ta', 'ta', 'da', 'ta', 'da', 'da', 'ta', 'de', 'de', 'da', 'ta'];
+String _ayDa(int ay) => '${_ayAd[ay]}\'${_ayEk[ay]}';
+
+List<SezonuBiten> sezonuBitenler(Spot s, [DateTime? zaman]) {
+  final now = zaman ?? DateTime.now();
+  final bolge = balikBolgesi(s);
+  final out = <(int, SezonuBiten)>[];
+  (bolgeAgirlik[bolge] ?? const <String, int>{}).forEach((tur, w) {
+    final b = baliklar[tur];
+    if (w < 2 || b == null) return;
+    if (b.yasakta(now)) {
+      out.add((w, SezonuBiten(tur, 'Av yasağında (${b.yasakMetni})')));
+      return;
+    }
+    final aylar = turAylari(bolge, tur);
+    if (aylar.isEmpty || aylar.contains(now.month)) return;
+    var son = now.month, ilk = now.month;
+    for (var k = 1; k <= 12; k++) {
+      final a = ((now.month - k - 1) % 12) + 1;
+      if (aylar.contains(a)) { son = a; break; }
+    }
+    for (var k = 1; k <= 12; k++) {
+      final a = ((now.month + k - 1) % 12) + 1;
+      if (aylar.contains(a)) { ilk = a; break; }
+    }
+    out.add((w, SezonuBiten(tur, 'Sezonu ${_ayDa(son)} bitti · yeniden ${_ayDa(ilk)}')));
+  });
+  out.sort((a, b) => b.$1.compareTo(a.$1));
+  return [for (final e in out) e.$2];
 }
 
 /// Bugünkü av ihtimali puanı: bölgedeki yaygınlık × sezon; av yasağındaki tür en alta düşer

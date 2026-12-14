@@ -10,33 +10,36 @@ List<HourForecast> _seri(HourForecast Function(DateTime t, int i) f, {int saat =
     [for (var i = 0; i < saat; i++) f(_g.add(Duration(hours: i)), i)];
 
 void main() {
-  group('1.22 çipura (Kilitbahir, Aralık)', () {
+  group('1.22 sezonu biten popüler türler', () {
     final kb = spots.firstWhere((e) => e.name == 'Kilitbahir');
-    final t = DateTime(2026, 12, 12, 10);
+    final aralik = DateTime(2026, 12, 12, 10);
 
-    test('Kuzey Ege bölgesinde ve ilk 4 türde', () {
+    test('Kilitbahir Aralık: çipura ana listede değil, "sezonu bitti" bölümünde', () {
       expect(balikBolgesi(kb), 'Kuzey Ege (Enez–Çanakkale)');
-      final l = bolgeTurleri(kb, t);
-      expect(l.take(4), contains('cupra'));
-      expect(avIhtimali(balikBolgesi(kb), 'cupra', t), 3.0);
+      final b = sezonuBitenler(kb, aralik);
+      final c = b.firstWhere((e) => e.tur == 'cupra');
+      expect(c.neden, "Sezonu Kasım'da bitti · yeniden Mayıs'ta");
+      expect(b.map((e) => e.tur), containsAll(['lidaki', 'mirmir']));
+      expect(avIhtimali(balikBolgesi(kb), 'cupra', aralik), closeTo(0.9, 1e-9));
     });
 
-    test('Eceabat ve Çanakkale de aynı bölgede', () {
+    test('İstanbul Aralık: palamut sezonu bitti, lüfer ve istavrit yaygın', () {
+      final kartal = spots.firstWhere((e) => e.name == 'Kartal');
+      expect(sezonuBitenler(kartal, aralik).map((e) => e.tur), contains('palamut'));
+      expect(bolgeTurleri(kartal, aralik).take(3), containsAll(['istavrit', 'lufer']));
+      expect(sezonuBitenler(kartal, aralik).map((e) => e.tur), isNot(contains('lufer')));
+    });
+
+    test('Eceabat ve Çanakkale de Kuzey Ege', () {
       for (final ad in ['Eceabat', 'Çanakkale', 'Kepez', 'Gelibolu', 'Lapseki']) {
         expect(balikBolgesi(spots.firstWhere((e) => e.name == ad)), 'Kuzey Ege (Enez–Çanakkale)', reason: ad);
       }
     });
 
-    test('sezon sınırı birden kesilmiyor (komşu ay 0,7)', () {
-      expect(sezonCarpani('Marmara', 'levrek', 4), 0.7); // Mart'tan sonra
-      expect(sezonCarpani('Marmara', 'levrek', 7), 0.3);
-    });
-
-    test('gelgit kartı Kilitbahir\'de çipurayı gösterir, Karadeniz dışı türleri süzer', () {
-      final l = gelgitTurleriMera(kb, t).map((e) => e.ad).toList();
-      expect(l.take(3), contains('Çipura'));
+    test('gelgit kartı İstanbul\'da çipurayı göstermez, Kilitbahir\'de gösterir', () {
+      expect(gelgitTurleriMera(kb, aralik).map((e) => e.ad), contains('Çipura'));
       final kartal = spots.firstWhere((e) => e.name == 'Kartal');
-      expect(gelgitTurleriMera(kartal, t).map((e) => e.ad), isNot(contains('Çipura')));
+      expect(gelgitTurleriMera(kartal, aralik).map((e) => e.ad), isNot(contains('Çipura')));
     });
   });
 

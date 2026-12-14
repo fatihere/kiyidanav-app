@@ -30,7 +30,10 @@ class _BolgeBaliklariKartiState extends State<BolgeBaliklariKarti> {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final bolge = balikBolgesi(widget.spot);
-    final turler = bolgeTurleri(widget.spot, now);
+    // 1.22: bölgede popüler ama sezonu bitmiş / yasakta olanlar ayrı bölümde, ana listede değil
+    final biten = sezonuBitenler(widget.spot, now);
+    final bitenSet = biten.map((e) => e.tur).toSet();
+    final turler = bolgeTurleri(widget.spot, now).where((t) => !bitenSet.contains(t)).toList();
     final gorunen = _hepsi ? turler : turler.take(_ilkGorunen).toList();
     final kalan = turler.length - _ilkGorunen;
     return Container(
@@ -68,6 +71,29 @@ class _BolgeBaliklariKartiState extends State<BolgeBaliklariKarti> {
             icon: Icon(_hepsi ? Icons.expand_less : Icons.expand_more),
             label: Text(_hepsi ? 'Daralt' : 'Devamını göster ($kalan tür daha)'),
           ),
+        if (biten.isNotEmpty) ...[
+          const Divider(height: 18),
+          const Text('Bölgede popüler, ama şu an çıkma ihtimali düşük',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF55554B))),
+          const SizedBox(height: 4),
+          for (final e in biten)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.hourglass_bottom, size: 15, color: Color(0xFF8A8A80)),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(TextSpan(children: [
+                    TextSpan(text: baliklar[e.tur]?.ad ?? e.tur, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    TextSpan(text: ' — ${e.neden}', style: const TextStyle(color: Color(0xFF6B6A60))),
+                  ]), style: const TextStyle(fontSize: 12.5)),
+                ),
+              ]),
+            ),
+        ],
         const Divider(height: 18),
         const Text(
           'Amatör limit (6/2 Tebliğ): kiloyla sınırlı türlerde kişi başı toplam 5 kg; en büyük balık hariç tutulursa kalanı '

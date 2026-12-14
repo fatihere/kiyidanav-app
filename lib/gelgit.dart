@@ -111,7 +111,7 @@ class GelgitTur {
 /// olmayan türleri göstermez ve sırayı o günkü av ihtimaline göre dizer (bkz. [gelgitTurleriMera]).
 const gelgitTurleri = <GelgitTur>[
   GelgitTur('Çipura', 'Yükselen suda kum–kaya geçişine, midyeli taşlara ve mendirek diplerine yaklaşır; su hareketlenince midye ve yengeç arar.',
-      'Ege ve Çanakkale\'de tüm yıl; Çanakkale Boğazı\'nın taşlık meralarında kışın da çıkar, en verimli Eylül–Ocak. Asgari boy 20 cm.',
+      'Mayıs–Kasım; en verimli Eylül–Kasım, kum–kaya geçişi ve midyeli taşlık. Aralık–Nisan kıyıda çok az çıkar. Asgari boy 20 cm.',
       'Dip / surf takımı, 1–4 numara güçlü iğne, yengeç, midye ya da boru kurdu', 'dip takımı', anahtar: 'cupra'),
   GelgitTur('Sargoz', 'Dalganın kayalara vurduğu köpüklü şeritte ve yükselen suda kaya diplerinde yemlenir.',
       'Ekim–Nisan en verimli; kayalık kıyı ve mendirek taşları. Asgari boy 21 cm.',
@@ -120,7 +120,7 @@ const gelgitTurleri = <GelgitTur>[
       'Eylül–Mayıs, gece; kayalık kenarlar ve mendirekler. Asgari boy 18 cm.',
       'Şamandıra ya da LRF, 6–8 numara iğne, karides', 'şamandıra', anahtar: 'karagoz'),
   GelgitTur('Palamut', 'Palamut su seviyesinden çok akıntıya ve yem sürüsüne bakar; akıntının döndüğü, suyun hareketlendiği saatlerde Boğaz burunlarında yüzeye vurur.',
-      'Ağustos sonu–Aralık; göç yolundaki İstanbul ve Çanakkale boğazlarında en yoğun Eylül–Kasım. Asgari boy 25 cm.',
+      'Ağustos sonu–Kasım; göç yolundaki İstanbul ve Çanakkale boğazlarında en yoğun Eylül–Kasım, Aralık\'ta İstanbul\'dan çekilir. Asgari boy 25 cm.',
       '2,4–2,7 m spin kamış, 20–40 g kaşık ya da jig, palamut çaparisi', 'palamut', anahtar: 'palamut'),
   GelgitTur('Eşkina', 'Yükselen suda kayalık ceplere ve mendirek diplerine yaklaşır; karanlıkta yemlenir.',
       'Mayıs–Ekim, en verimli gece ve karanlık saatler; kayalık oyuklarda yerleşik. Asgari boy 35 cm.',
@@ -129,7 +129,7 @@ const gelgitTurleri = <GelgitTur>[
       'Mayıs–Ekim; İstanbul\'da en verimli Eylül–Ekim, Karadeniz ve Marmara kumsalları.',
       'Surf casting takımı, ince köstek, boru kurdu ya da mamun', 'surf casting', anahtar: 'mirmir'),
   GelgitTur('Çinekop', 'Çinekop akıntılı burunlarda yem balığı sürülerini kovalar; su hareketlendiğinde ve alacakaranlıkta en aktiftir.',
-      'Eylül–Kasım; lüferin küçüğüdür, Boğaz iskeleleri ve mendireklerde. Lüfer için asgari boy 18 cm — küçükleri denize bırak.',
+      'Eylül–Aralık; lüferin küçüğüdür, Boğaz iskeleleri ve mendireklerde, Aralık\'ta hâlâ yaygın. Lüfer için asgari boy 18 cm — küçükleri denize bırak.',
       'Hafif spin ya da LRF, 5–15 g kaşık, çinekop çaparisi, küçük maket', 'çinekop çapari', anahtar: 'lufer'),
   GelgitTur('Sarıkanat', 'Sarıkanat akıntının döndüğü saatlerde ve alacakaranlıkta derin burunlara yaklaşır.',
       'Ekim–Aralık; Karadeniz\'den inen sürülerle Boğaz ve Marmara girişinde.',

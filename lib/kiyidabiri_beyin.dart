@@ -1008,8 +1008,14 @@ class KiyidabiriBeyin {
         if (k.note.isNotEmpty) b.write('Not: ${k.note}\n');
       }
     } catch (_) {}
-    final turler = bolgeTurleri(s).take(5).map((t) => baliklar[t]?.ad ?? t).toList();
+    final biten = sezonuBitenler(s);
+    final bitenSet = biten.map((e) => e.tur).toSet();
+    final turler = bolgeTurleri(s).where((t) => !bitenSet.contains(t)).take(5).map((t) => baliklar[t]?.ad ?? t).toList();
     if (turler.isNotEmpty) b.write('Bu dönem kıyıdan en olası türler: ${turler.join(', ')}.');
+    if (biten.isNotEmpty) {
+      b.write('\nBölgede popüler ama şu an ihtimali düşük: '
+          '${biten.take(4).map((e) => '${baliklar[e.tur]?.ad ?? e.tur} (${e.neden.toLowerCase()})').join(', ')}.');
+    }
     if (m.oneri?.onerenYazisi != null) b.write('\n${m.oneri!.onerenYazisi}.');
     return b.toString().trim();
   }
