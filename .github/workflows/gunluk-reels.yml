@@ -19,7 +19,7 @@ on:
     - cron: '15 10 * * *'
   # 23.11.2026: bu dosya main'e gönderilince bir kez çalışır (değişiklikten sonra günün videosu hemen üretilsin)
   push:
-    branches: [main]
+    branches: [main, deneme/reels-renk]
     paths: ['.github/workflows/gunluk-reels.yml']
   workflow_dispatch:
     inputs:
@@ -41,7 +41,7 @@ jobs:
     # gece denemeleri, 06:15 denemesi ve elle çalıştırma (13:15 zamanlaması yalnız mera sayfaları içindir)
     if: (github.event_name == 'workflow_dispatch' && !inputs.sadece_mera) || github.event_name == 'push' || github.event.schedule == '5 21 * * *' || github.event.schedule == '0 23 * * *' || github.event.schedule == '30 2 * * *' || github.event.schedule == '15 3 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       TZ: Europe/Istanbul
       KIYIDANAV_SUNUCU_IP: 116.202.37.122
@@ -53,6 +53,11 @@ jobs:
           channel: stable
           cache: true
 
+      # 14.12.2026: yeni biçim video (tool/gunluk_reels_v2, Python + edge-tts seslendirme)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Hazırlık (ffmpeg, uygulama yazı tipleri)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
@@ -60,6 +65,7 @@ jobs:
           curl -fsSL -o assets/fonts/Armata-Regular.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/armata/Armata-Regular.ttf"
           curl -fsSL -o assets/fonts/Lobster-Regular.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/lobster/Lobster-Regular.ttf"
           flutter pub get
+          python3 -m pip install -q -r tool/gunluk_reels_v2/requirements.txt || echo "::warning::Python paketleri kurulamadı (eski biçim kullanılacak)"
 
       - name: Geç kalan gece denemesi mi?
         id: saat
@@ -83,20 +89,31 @@ jobs:
           }
 
       - name: kiyidanav.com'a gönder
-        if: steps.saat.outputs.atla != '1'
+        # deneme dallarında yalnız video üretilir (yükleme yok; sunucu zaten yalnız main jetonunu kabul eder)
+        if: steps.saat.outputs.atla != '1' && github.ref == 'refs/heads/main'
         run: |
+          KAPAK=(); [ -s build/gunluk_reels/kapak.jpg ] && KAPAK=(-F "kapak=@build/gunluk_reels/kapak.jpg;type=image/jpeg")
           JETON=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=kiyidanav-gunluk-reels" | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"])')
           # Cloudflare, GitHub sunucularından gelen isteği doğrulama sayfasıyla durdurur: video doğrudan
           # barındırma sunucusuna (cPanel paylaşılan IP) gönderilir; TLS sertifikası yine www.kiyidanav.com için doğrulanır.
-          KOD=$(curl -sS -o yanit.txt -w '%{http_code}' --max-time 290 --resolve "www.kiyidanav.com:443:${KIYIDANAV_SUNUCU_IP}" \
-            -H "Authorization: Bearer $JETON" -F "jeton=$JETON" \
-            -F "video=@build/gunluk_reels/gunluk_reels.mp4;type=video/mp4" \
-            -F "aciklama=@build/gunluk_reels/aciklama.txt;type=text/plain" \
-            -F "secilen=@build/gunluk_reels/secilen.json;type=application/json" \
-            -F "muzik=$(cat build/gunluk_reels/muzik.txt 2>/dev/null)" \
-            https://www.kiyidanav.com/instagram/gunluk_reels_al.php)
+          gonder() {  # $1 video, $2 açıklama, kalanlar ek alanlar
+            local V="$1" A="$2"; shift 2
+            curl -sS -o yanit.txt -w '%{http_code}' --max-time 290 --resolve "www.kiyidanav.com:443:${KIYIDANAV_SUNUCU_IP}" \
+              -H "Authorization: Bearer $JETON" -F "jeton=$JETON" \
+              -F "video=@$V;type=video/mp4" -F "aciklama=@$A;type=text/plain" \
+              -F "secilen=@build/gunluk_reels/secilen.json;type=application/json" "$@" \
+              -F "muzik=$(cat build/gunluk_reels/muzik.txt 2>/dev/null)" \
+              https://www.kiyidanav.com/instagram/gunluk_reels_al.php
+          }
+          KOD=$(gonder build/gunluk_reels/gunluk_reels.mp4 build/gunluk_reels/aciklama.txt "${KAPAK[@]}")
           echo "HTTP $KOD"; head -c 2000 yanit.txt; echo
+          # yeni biçim (büyük dosya) reddedilirse eski biçimle bir kez daha dene: gün boş geçmesin
+          if [ "$KOD" != "200" ] && [ -s build/gunluk_reels/eski_bicim.mp4 ]; then
+            echo "::warning::Yeni biçim gönderilemedi (HTTP $KOD); eski biçim gönderiliyor."
+            KOD=$(gonder build/gunluk_reels/eski_bicim.mp4 build/gunluk_reels/eski_aciklama.txt)
+            echo "HTTP $KOD"; head -c 2000 yanit.txt; echo
+          fi
           [ "$KOD" = "200" ]
 
       - uses: actions/upload-artifact@v4
@@ -108,6 +125,7 @@ jobs:
 
   # kiyidanav.com/balik-durumu: kullanıcıya açık tüm meralar, uygulamanın kendi hesabıyla (test/gunluk_reels/mera_sayfalari_test.dart)
   mera-sayfalari:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

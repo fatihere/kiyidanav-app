@@ -41,4 +41,28 @@ else
     -c:a aac -b:a 128k -movflags +faststart "$CIKTI/gunluk_reels.mp4"
 fi
 rm -f "$CIKTI"/kare_*.png
+
+# 14.12.2026 yeni biçim (tool/gunluk_reels_v2): seslendirmeli (Ahmet), her sahne farklı renk paleti, açılışta gerçek atış
+# videosu, kelime kelime altyazı, müziksiz; ayrıca kapak.jpg ve yeni açıklama. Herhangi bir adım hata verirse (ör. edge-tts
+# erişilemezse) yukarıdaki eski biçim video olduğu gibi gönderilir, gün boş geçmez. Kapatmak için GUNLUK_REELS_V2=0.
+V2=tool/gunluk_reels_v2
+if [ "${GUNLUK_REELS_V2:-1}" = "1" ]; then
+  TARIH=$(date +%F)
+  rm -rf "$CIKTI/v2" && mkdir -p "$CIKTI/v2"
+  if python3 "$V2/gunluk_v2.py" "$CIKTI/secilen.json" "$CIKTI/v2/gunluk_reels.mp4" --tarih "$TARIH" --font "$FONT" \
+       --logo "$V2/logo.jpg" --arkaplan "$V2/atis.mp4" --aciklama "$CIKTI/v2/aciklama.txt" \
+     && python3 "$V2/kapak.py" "$CIKTI/secilen.json" --tarih "$TARIH" --font "$FONT" --cikti "$CIKTI/v2/kapak.jpg" \
+     && [ "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$CIKTI/v2/gunluk_reels.mp4" | cut -d. -f1)" -ge 20 ] \
+     && [ -s "$CIKTI/v2/aciklama.txt" ]; then
+    mv "$CIKTI/gunluk_reels.mp4" "$CIKTI/eski_bicim.mp4"; cp "$CIKTI/aciklama.txt" "$CIKTI/eski_aciklama.txt"
+    mv "$CIKTI/v2/gunluk_reels.mp4" "$CIKTI/gunluk_reels.mp4"
+    mv "$CIKTI/v2/aciklama.txt" "$CIKTI/aciklama.txt"
+    mv "$CIKTI/v2/kapak.jpg" "$CIKTI/kapak.jpg"
+    rm -f "$CIKTI/muzik.txt"  # yeni biçim seslendirmeli: üstüne müzik eklenmez
+    echo "yeni biçim kullanıldı"
+  else
+    echo "::warning::Yeni biçim üretilemedi; eski biçim video gönderiliyor."
+  fi
+  rm -rf "$CIKTI/v2"
+fi
 ls -la "$CIKTI"
