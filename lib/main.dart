@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
@@ -12,6 +13,7 @@ import 'app_state.dart';
 import 'catches.dart';
 import 'ekran_koruma.dart';
 import 'ekran_turu.dart';
+import 'etkinlik_paylas.dart' show etkinlikLinkId, etkinlikLinkiAc;
 import 'fishkrok.dart';
 import 'hata.dart';
 import 'kurallar.dart';
@@ -98,6 +100,7 @@ class _KiyidanAvAppState extends State<KiyidanAvApp> with WidgetsBindingObserver
     memberNotifier.addListener(_onMember);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (Notices.enabled) _listenHomeWidget();
+      if (Notices.enabled) _listenEtkinlikLink();
       await Notices.refresh();
       if (Notices.enabled) {
         await Future<void>.delayed(const Duration(seconds: 2));
@@ -120,6 +123,29 @@ class _KiyidanAvAppState extends State<KiyidanAvApp> with WidgetsBindingObserver
     }
   }
 
+  /// 1.22.1: Etkinlik katılım linki (kiyidanav.com/etkinlik/?e=ID → kiyidanav://etkinlik/ID) uygulamayı etkinlikte açar
+  StreamSubscription<Uri>? _linkSub;
+  String _sonLink = '';
+  DateTime _sonLinkZaman = DateTime(2000);
+  void _listenEtkinlikLink() {
+    void go(Uri? u) {
+      final id = etkinlikLinkId(u);
+      if (id == null) return;
+      // Soğuk açılışta aynı link hem ilk link hem akış olarak gelebilir: bir kez aç
+      final simdi = DateTime.now();
+      if ('$u' == _sonLink && simdi.difference(_sonLinkZaman) < const Duration(seconds: 5)) return;
+      _sonLink = '$u';
+      _sonLinkZaman = simdi;
+      etkinlikLinkiAc(navKey, id);
+    }
+
+    try {
+      final al = AppLinks();
+      al.getInitialLink().then(go, onError: (_) {});
+      _linkSub = al.uriLinkStream.listen(go, onError: (_) {});
+    } catch (_) {}
+  }
+
   /// Ana ekran kartına dokunulunca Mera Bilgisi sekmesi açılır
   void _listenHomeWidget() {
     void go(Uri? u) {
@@ -137,6 +163,7 @@ class _KiyidanAvAppState extends State<KiyidanAvApp> with WidgetsBindingObserver
   @override
   void dispose() {
     memberNotifier.removeListener(_onMember);
+    _linkSub?.cancel();
     _poll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

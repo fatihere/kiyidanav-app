@@ -189,6 +189,28 @@ def patch_sound():
     print('bildirim sesleri eklendi:', ', '.join(keep))
 
 
+def patch_deeplink():
+    """1.22.1: Etkinlik katılım linki — kiyidanav://etkinlik/ID uygulamayı açar (app_links dinler).
+    Flutter'ın kendi derin bağlantısı kapatılır: açık kalırsa URI yolu Navigator'a rota diye itilir ("/12" → hata).
+    Ana ekran kartının LAUNCH filtresine dokunulmaz."""
+    m = APP / 'src/main/AndroidManifest.xml'
+    s = m.read_text()
+    if 'android:host="etkinlik"' not in s:
+        f = ('    <intent-filter>\n'
+             '                <action android:name="android.intent.action.VIEW"/>\n'
+             '                <category android:name="android.intent.category.DEFAULT"/>\n'
+             '                <category android:name="android.intent.category.BROWSABLE"/>\n'
+             '                <data android:scheme="kiyidanav" android:host="etkinlik"/>\n'
+             '            </intent-filter>\n'
+             '            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>\n'
+             '        </activity>')
+        if s.count('</activity>') < 1:
+            fail('manifest\'te activity yok')
+        s = s.replace('</activity>', f, 1)
+    m.write_text(s)
+    print('etkinlik derin bağlantısı eklendi')
+
+
 def patch_widget():
     """Ana ekran kartı (Mera Bilgisi widget'ı): yerel sağlayıcı, görünüm ve manifest kaydı"""
     import shutil
@@ -240,3 +262,4 @@ if __name__ == '__main__':
     patch_manifest()
     patch_sound()
     patch_widget()
+    patch_deeplink()

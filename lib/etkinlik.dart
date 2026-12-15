@@ -5,17 +5,16 @@ import 'dart:io' show SocketException;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'catches.dart';
+import 'etkinlik_paylas.dart';
 import 'config.dart';
 import 'harita_secici.dart';
 import 'hata.dart';
 import 'meraya.dart';
 import 'profil.dart';
 import 'sea_card.dart';
-import 'share.dart';
 import 'theme.dart';
 import 'topluluk_api.dart';
 
@@ -152,16 +151,6 @@ class Etkinlik {
   String get saatYazi => '$bas–$bit';
 }
 
-/// Etkinlik paylaşım metni: ayrıntılar ve katılım üyelere özel (uygulamada üye girişiyle)
-String etkinlikPaylasimMetni(Etkinlik e) => [
-      '🎣 Balıkçı buluşması: ${e.mera}',
-      '📅 ${e.tarihYazi} · ${e.saatYazi}',
-      '🎯 ${e.stil.join(', ')} · ${e.ulasim}',
-      '👥 ${e.gelen}/${e.kontenjan} kişi${e.dolu ? ' (dolu)' : ''}',
-      '',
-      'Katılmak için KıyıdanAv uygulamasında üye girişi yap › Mera Bilgisi › Balıkçı buluşmaları.',
-      'https://kiyidanav.com/uygulama/?k=etkinlik',
-    ].join(String.fromCharCode(10));
 
 const _aylar = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const _gunler = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -516,7 +505,7 @@ class _EtkinlikDetayEkraniState extends State<EtkinlikDetayEkrani> {
             IconButton(
               tooltip: 'Etkinliği paylaş',
               icon: const Icon(Icons.share_outlined),
-              onPressed: () => Share.share(etkinlikPaylasimMetni(e), subject: 'KıyıdanAv etkinliği', sharePositionOrigin: Sharer.origin(context)),
+              onPressed: () => etkinlikPaylasMenusu(context, e),
             ),
           if (e != null && e.duzenleyebilir)
             IconButton(
@@ -643,7 +632,7 @@ class _EtkinlikDetayEkraniState extends State<EtkinlikDetayEkrani> {
                     padding: const EdgeInsets.only(top: 10),
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), foregroundColor: Tide.turuncu),
-                      onPressed: () => Share.share(etkinlikPaylasimMetni(e), subject: 'KıyıdanAv etkinliği', sharePositionOrigin: Sharer.origin(context)),
+                      onPressed: () => etkinlikPaylasMenusu(context, e),
                       icon: const Icon(Icons.share),
                       label: const Text('Etkinliği paylaş', style: TextStyle(fontWeight: FontWeight.w800)),
                     ),

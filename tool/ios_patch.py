@@ -45,6 +45,11 @@ def patch_info():
     # Instagram / WhatsApp / YouTube bağlantıları kendi uygulamalarında açılsın
     d['LSApplicationQueriesSchemes'] = sorted(set(d.get('LSApplicationQueriesSchemes', [])) |
                                               {'instagram', 'whatsapp', 'youtube', 'https'})
+    # 1.22.1: etkinlik katılım linki kiyidanav://etkinlik/ID (app_links); Flutter'ın rota derin bağlantısı kapalı
+    turler = [t for t in d.get('CFBundleURLTypes', []) if 'kiyidanav' not in t.get('CFBundleURLSchemes', [])]
+    turler.append({'CFBundleURLName': 'com.kiyidanav.kiyidanav', 'CFBundleURLSchemes': ['kiyidanav']})
+    d['CFBundleURLTypes'] = turler
+    d['FlutterDeepLinkingEnabled'] = False
     # Yalnızca dikey (uygulama dikey tasarlandı)
     d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait']
     p.write_bytes(plistlib.dumps(d))
