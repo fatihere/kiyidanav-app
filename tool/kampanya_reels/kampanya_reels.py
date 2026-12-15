@@ -432,8 +432,14 @@ def senaryo(veri, kok):
     if rod:
         cumle = "kamış. " + rod["kisa"]
         if boy or atis:
-            cumle += ", " + ", ".join(x for x in ((re.sub(r"\s*cm\b", "", boy, flags=re.I) + " santim") if boy else "",
-                                                     (re.sub(r"\s*gr?\b", "", atis, flags=re.I) + " gram atar") if atis else "") if x)
+            def olcu(x, birim):
+                m = re.search(r"(\d+(?:[.,]\d+)?(?:\s*-\s*\d+(?:[.,]\d+)?)?)\s*([a-zA-Z]*)", x)
+                if not m:
+                    return ""
+                sayi, b_ = m.group(1).replace(" ", ""), tr_kucuk(m.group(2))
+                return sayi + " " + (BIRIM.get(b_, birim) if b_ else birim)
+            cumle += ", " + ", ".join(x for x in (olcu(boy, "santim") if boy else "",
+                                                     (olcu(atis, "gram") + " atar") if atis and olcu(atis, "gram") else "") if x)
         cumle += "."
         if re.search(r"\bspin\b", tr_kucuk(rod["ad"])):
             cumle += " Spin avı için."
