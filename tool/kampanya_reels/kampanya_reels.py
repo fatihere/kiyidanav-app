@@ -253,10 +253,12 @@ def uzunluk(u):
 
 
 def spec(liste, *anahtar):
-    for s in liste or []:
-        a, _, d = str(s).partition(":")
-        if any(k in tr_kucuk(a) for k in anahtar) and d.strip():
-            return d.strip()
+    """anahtarlar öncelik sırasıyla aranır ("uzunluk" varsa "kapalı boy" seçilmez)"""
+    for k in anahtar:
+        for s in liste or []:
+            a, _, d = str(s).partition(":")
+            if k in tr_kucuk(a) and "kapalı" not in tr_kucuk(a) and d.strip():
+                return d.strip()
     return ""
 
 
