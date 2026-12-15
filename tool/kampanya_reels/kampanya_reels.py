@@ -740,6 +740,9 @@ if __name__ == "__main__":
     a = ap.parse_args()
     veri = json.load(open(a.is_json, encoding="utf-8"))
     tanim, U, adimlar = senaryo(veri, os.path.dirname(os.path.abspath(a.is_json)))
+    for yol in (a.cikti, a.senaryo, a.aciklama):
+        if yol:
+            os.makedirs(os.path.dirname(os.path.abspath(yol)), exist_ok=True)
     if a.senaryo:
         with open(a.senaryo, "w", encoding="utf-8") as f:
             for d in tanim:
