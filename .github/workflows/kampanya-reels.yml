@@ -1,0 +1,98 @@
+name: Kampanya Reels (anlatımlı)
+
+# Kampanya Stüdyosu > Reels formatı "Anlatımlı (Instagram deneme video formatı)" seçilince kiyidanav.com sunucusu bu işi
+# workflow_dispatch ile başlatır (15.12.2026). İş paketi (kampanya verisi + zemini silinmiş ürün görselleri) sunucudan alınır,
+# tool/kampanya_reels ile Ahmet sesli, kelime kelime altyazılı video üretilir ve sunucuya geri gönderilir.
+# Gizli anahtar yok: sunucu GitHub'ın imzalı OIDC jetonunu (yalnız bu deponun main dalı ve bu iş akışı) doğrular.
+on:
+  workflow_dispatch:
+    inputs:
+      is_no:
+        description: 'Sunucudaki iş numarası'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: kampanya-reels-${{ inputs.is_no }}
+  cancel-in-progress: false
+
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Europe/Istanbul
+      KIYIDANAV_SUNUCU_IP: 116.202.37.122
+      API: https://www.kiyidanav.com/instagram/kampanya_anlatim_api.php
+      IS_NO: ${{ inputs.is_no }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Hazırlık (ffmpeg, yazı tipleri, Python paketleri)
+        run: |
+          [[ "$IS_NO" =~ ^[A-Za-z0-9_-]{4,40}$ ]] || { echo "::error::geçersiz iş numarası"; exit 1; }
+          echo "ttf-mscorefonts-installer msttcorefonts/accept-mscorefonts-eula select true" | sudo debconf-set-selections
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-liberation > /dev/null
+          # onaylanan görünüm Impact / Arial Black / Arial Bold; kurulamazsa açık yazı tiplerine düşülür
+          timeout 240 sudo apt-get install -y -qq ttf-mscorefonts-installer > /dev/null 2>&1 || echo "::warning::Microsoft yazı tipleri kurulamadı (Anton/Archivo Black kullanılacak)"
+          mkdir -p "$RUNNER_TEMP/font"
+          curl -fsSL -o "$RUNNER_TEMP/font/Anton-Regular.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf" || true
+          curl -fsSL -o "$RUNNER_TEMP/font/ArchivoBlack-Regular.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf" || true
+          echo "KAMPANYA_REELS_FONT=$RUNNER_TEMP/font" >> "$GITHUB_ENV"
+          ls /usr/share/fonts/truetype/msttcorefonts 2>/dev/null | grep -i -E "impact|arial" | head || true
+          python3 -m pip install -q -r tool/gunluk_reels_v2/requirements.txt
+
+      - name: Jeton ve iş paketi
+        run: |
+          JETON=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=kiyidanav-kampanya-reels" | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"])')
+          echo "::add-mask::$JETON"
+          echo "JETON=$JETON" >> "$GITHUB_ENV"
+          # Cloudflare GitHub sunucularını doğrulama sayfasıyla durdurur: istek doğrudan barındırma sunucusuna gider (TLS yine www.kiyidanav.com)
+          KOD=$(curl -sS -o paket.json -w '%{http_code}' --max-time 120 --resolve "www.kiyidanav.com:443:${KIYIDANAV_SUNUCU_IP}" \
+            -H "Authorization: Bearer $JETON" -F "jeton=$JETON" -F "islem=al" -F "is=$IS_NO" "$API")
+          echo "HTTP $KOD"; [ "$KOD" = "200" ] || { head -c 500 paket.json; exit 1; }
+          python3 tool/kampanya_reels/is_hazirla.py paket.json build/kampanya_reels
+
+      - name: Video üret
+        run: |
+          set -o pipefail
+          python3 tool/kampanya_reels/kampanya_reels.py build/kampanya_reels/is.json build/kampanya_reels/cikti/reels.mp4 \
+            --aciklama build/kampanya_reels/cikti/aciklama.txt --senaryo build/kampanya_reels/cikti/senaryo.txt 2>&1 | tee uretim.log
+          grep -q "^UYARI" uretim.log && grep "^UYARI" uretim.log | while IFS= read -r l; do echo "::warning::$l"; done || true
+          ffprobe -v error -show_entries format=duration -of csv=p=0 build/kampanya_reels/cikti/reels.mp4
+
+      - name: kiyidanav.com'a gönder
+        run: |
+          C=build/kampanya_reels/cikti
+          KOD=$(curl -sS -o yanit.txt -w '%{http_code}' --max-time 290 --resolve "www.kiyidanav.com:443:${KIYIDANAV_SUNUCU_IP}" \
+            -H "Authorization: Bearer $JETON" -F "jeton=$JETON" -F "islem=yukle" -F "is=$IS_NO" \
+            -F "video=@$C/reels.mp4;type=video/mp4" -F "kapak=@$C/kapak.jpg;type=image/jpeg" \
+            -F "aciklama=@$C/aciklama.txt;type=text/plain" -F "senaryo=@$C/senaryo.txt;type=text/plain" \
+            -F "gunluk=@uretim.log;type=text/plain" "$API")
+          echo "HTTP $KOD"; head -c 1000 yanit.txt; echo
+          [ "$KOD" = "200" ]
+
+      - name: Hata bildir
+        if: failure()
+        run: |
+          [ -n "$JETON" ] || exit 0
+          curl -sS --max-time 60 --resolve "www.kiyidanav.com:443:${KIYIDANAV_SUNUCU_IP}" \
+            -H "Authorization: Bearer $JETON" -F "jeton=$JETON" -F "islem=hata" -F "is=$IS_NO" \
+            -F "mesaj=Video üretilemedi (GitHub iş akışı: ${{ github.run_id }})" -F "gunluk=@uretim.log;type=text/plain" "$API" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kampanya-reels-${{ inputs.is_no }}
+          path: build/kampanya_reels/cikti
+          retention-days: 7
