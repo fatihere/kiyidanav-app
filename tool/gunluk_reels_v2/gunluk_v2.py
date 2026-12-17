@@ -16,6 +16,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import motor  # seslendirme + kelime zamanlari (Ahmet +26%)
+import senaryolar  # 17.12.2026: her gun degisen anlatim havuzu
+from senaryolar import aralik, kelime, okunus  # noqa: F401  (kapak.py g.aralik kullanir)
 
 W, H, FPS = 1080, 1920, 30
 BEYAZ, KOYU, GRI = (255, 255, 255), (12, 16, 26), (150, 160, 175)
@@ -223,42 +225,7 @@ def su_alti(ad, t):
     return img
 
 
-# ------------------------------------------------------------------ sayi -> yazi (ses icin)
-BIR = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
-ON = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
-
-
-def okunus(n):
-    n = int(n)
-    if n == 0:
-        return "sıfır"
-    s = []
-    if n >= 100:
-        s.append(("" if n // 100 == 1 else BIR[n // 100] + " ") + "yüz")
-        n %= 100
-    if n >= 10:
-        s.append(ON[n // 10])
-        n %= 10
-    if n:
-        s.append(BIR[n])
-    return " ".join(s)
-
-
-def aralik(metin):
-    """'20–60 m' -> (20, 60)"""
-    s = [int(x) for x in re.findall(r"\d+", metin or "")]
-    return (s[0], s[1]) if len(s) >= 2 else ((s[0], s[0]) if s else (0, 0))
-
-
-def takim_okunus(takim):
-    t = takim.replace("·", ",").replace("Surfcasting", "surf kasting").replace("LRF", "el ar ef")
-    return re.sub(r"(\d+)\s*[–-]\s*(\d+)\s*g", lambda m: f"{okunus(m[1])} ile {okunus(m[2])} gram", t)
-
-
-def kelime(ekran, soylenen):
-    """motor formati: EKRAN|soylenen_kelimeler (bosluk -> _)"""
-    return f"{ekran}|{soylenen.replace(' ', '_')}"
-
+# sayi -> yazi, aralik, kelime: senaryolar.py (gunluk metin havuzu ile birlikte)
 
 # ------------------------------------------------------------------ cizimler
 def kesit(img, mera, kutu, t, vurgu):
@@ -322,182 +289,224 @@ def kesit(img, mera, kutu, t, vurgu):
 
 
 # ------------------------------------------------------------------ sahneler
+def _sade(k):
+    return re.sub(r"[^\wçğıöşüâîû']", "", k.split("|")[0].lower())
+
+
+def anahtar(metin, soz, sonra=0):
+    """metin icinde 'soz' ile baslayan ilk kelimenin sirasi (s.an(...) icin); bulunamazsa 0"""
+    hedef = _sade(soz)
+    for i, k in enumerate(metin.split()):
+        if i >= sonra and _sade(k).startswith(hedef):
+            return i
+    return 0
+
+
+def damga(img, metin, t, y=820, renk=KIRMIZI):
+    g = motor.yumusak(t)
+    if g <= 0:
+        return
+    f = font(150)
+    boy = 150
+    while f.getlength(metin) > 820 and boy > 60:
+        boy -= 8
+        f = font(boy)
+    en = int(f.getlength(metin)) + 120
+    kat = Image.new("RGBA", (en, 230))
+    dd = ImageDraw.Draw(kat)
+    dd.rounded_rectangle([8, 8, en - 8, 222], 24, outline=renk, width=14)
+    dd.text((en / 2, 118), metin, font=f, fill=renk, anchor="mm")
+    kat = kat.rotate(-6, expand=True, resample=Image.BICUBIC)
+    o = 1 + 1.2 * (1 - g)
+    kat = kat.resize((int(kat.width * o), int(kat.height * o)), Image.LANCZOS)
+    img.alpha_composite(kat, (int(W / 2 - kat.width / 2), int(y - kat.height / 2)))
+
+
+def satirlar_ciz(img, t, s, ekran):
+    """senaryo ekran satirlari: her satir kendi sozcugu soylenince belirir"""
+    vurgu = PALETLER[s.palet]["vurgu"]
+    for e in ekran:
+        tt = (t - s.an(e["i"]) + .1) * 4
+        tip = e.get("tip", "yazi")
+        if tip == "damga":
+            damga(img, e["m"], tt, e.get("y", 820))
+        elif tip == "hap":
+            hap(img, e["m"], W / 2, e["y"], e.get("boy", 46), t=tt * .75)
+        else:
+            renk = {"v": vurgu, "k": KIRMIZI}.get(e.get("renk"), BEYAZ)
+            yazi(img, e["m"], W / 2, e["y"], e["boy"], renk, t=tt)
+
+
 def sahneler(veri, tarih, logo):
-    m = veri["meralar"][:3]
+    sn = senaryolar.senaryo(veri, tarih)
+    m = sn["o"]["m"]
     pal = palet_sirasi(tarih, 11)
     gun = ["PAZARTESİ", "SALI", "ÇARŞAMBA", "PERŞEMBE", "CUMA", "CUMARTESİ", "PAZAR"][tarih.weekday()]
     ay = ["OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"][tarih.month - 1]
     tarih_y = f"{tarih.day} {ay} · {gun}"
+    print("senaryo:", " ".join(f"{k}={v}" for k, v in sn["secim"].items()))
     S = []
 
     def ekle(ad, metin, ciz, p, en_az=0.0, ek=0.0, tur="manzara"):
         S.append(dict(ad=ad, metin=metin, ciz=ciz, palet=p, en_az=en_az, ek=ek, tur=tur))
 
-    # 1 KANCA
-    def c_kanca(img, t, s):
+    # 1 KANCA (gercek atis videosu ustunde)
+    kc = sn["kanca"]
+    ekran = [dict(e, i=anahtar(kc["metin"], e["a"])) for e in kc["ekran"]]
+
+    def c_kanca(img, t, s, ekran=ekran):
         hap(img, tarih_y, W / 2, 250, 34, zemin=(255, 255, 255), t=t * 3)
-        yazi(img, "EN UZAĞA ATTIN", W / 2, 430, 150, t=(t - s.an(0) + .1) * 4)
-        yazi(img, "TEK VURUŞ YOK", W / 2, 590, 150, PALETLER[s.palet]["vurgu"], t=(t - s.an(5)) * 4)
-        if t > s.an(8):
-            yazi(img, "BALIK DİBİNDEYDİ", W / 2, 790, 110, BEYAZ, t=(t - s.an(8)) * 4)
-    ekle("kanca", "Sabah erkenden meraya indin. Kurşunu en uzağa attın. Üç saat, tek vuruş yok. "
-         "Oysa balık, ayağının dibindeydi.", c_kanca, pal[0], tur="video" if ARKAPLAN_DIR else "manzara")
+        satirlar_ciz(img, t, s, ekran)
+    ekle("kanca", kc["metin"], c_kanca, pal[0], tur="video" if ARKAPLAN_DIR else "manzara")
 
-    # 2 TESHIS
-    def c_teshis(img, t, s):
-        yazi(img, "SORUN YEMDE DEĞİL", W / 2, 520, 120, t=(t - s.an(0)) * 4)
-        g = motor.yumusak((t - s.an(3)) * 4)
-        if g > 0:
-            kat = Image.new("RGBA", (760, 230))
-            dd = ImageDraw.Draw(kat)
-            dd.rounded_rectangle([8, 8, 752, 222], 24, outline=KIRMIZI, width=14)
-            dd.text((380, 118), "MESAFEDE", font=font(150), fill=KIRMIZI, anchor="mm")
-            kat = kat.rotate(-6, expand=True, resample=Image.BICUBIC)
-            o = 1 + 1.2 * (1 - g)
-            kat = kat.resize((int(kat.width * o), int(kat.height * o)), Image.LANCZOS)
-            img.alpha_composite(kat, (int(W / 2 - kat.width / 2), int(820 - kat.height / 2)))
-    ekle("teshis", "Sorun yemde değil, mesafede.", c_teshis, pal[1], tur="su")
+    # 2 KOPRU: uygulama + gunun meralari listesi
+    kp = sn["kopru"]
+    i1, i2, il = anahtar(kp["metin"], kp["a1"]), anahtar(kp["metin"], kp["a2"]), anahtar(kp["metin"], kp["liste"])
 
-    # 3 SOZ
-    def c_soz(img, t, s):
-        yazi(img, "BUGÜN BALIK", W / 2, 420, 170, t=(t - s.an(0)) * 4)
-        yazi(img, "KAÇ METREDE?", W / 2, 600, 170, PALETLER[s.palet]["vurgu"], t=(t - s.an(2)) * 4)
-        if t > s.an(5):
-            hap(img, "3 MERA · 1 DAKİKADAN KISA", W / 2, 800, 46, t=(t - s.an(5)) * 3)
-    ekle("soz", "Bugün balık kaç metrede? Üç merayı bir dakikadan kısa sürede anlatıyorum.", c_soz, pal[2])
+    def c_kopru(img, t, s):
+        p = PALETLER[s.palet]
+        hap(img, "KIYIDANAV · MERA BİLGİSİ", W / 2, 260, 40, zemin=BEYAZ, t=t * 3)
+        yazi(img, kp["ust"], W / 2, 400, 120, t=(t - s.an(i1) + .1) * 4)
+        yazi(img, kp["alt"], W / 2, 545, 120, p["vurgu"], t=(t - s.an(i2)) * 4)
+        for j, mm in enumerate(m):
+            tt = (t - s.an(il) - j * .25) * 3
+            if tt <= 0:
+                continue
+            y = 720 + j * 150
+            g = motor.yumusak(tt)
+            x = int(-200 * (1 - g))
+            cam(img, [110 + x, y - 60, W - 110 + x, y + 60])
+            d = ImageDraw.Draw(img)
+            d.ellipse([140 + x, y - 42, 224 + x, y + 42], fill=p["vurgu"])
+            d.text((182 + x, y + 2), str(j + 1), font=font(64), fill=KOYU, anchor="mm")
+            d.text((250 + x, y + 2), mm["mera"].upper(), font=font(66), fill=BEYAZ, anchor="lm")
+            if mm.get("puan"):
+                d.text((W - 140 + x, y + 2), f"PUAN {mm['puan']}", font=font(40, "kalin"), fill=p["vurgu"], anchor="rm")
+    ekle("kopru", kp["metin"], c_kopru, pal[1], tur="su")
 
-    # 4 NEDEN
+    # 3 NEDEN
+    nd = sn["neden"]
+    ogeler = [(b, a, anahtar(nd["metin"], k)) for b, a, k in nd["ogeler"]]
+    i0 = anahtar(nd["metin"], nd["a0"])
+
     def c_neden(img, t, s):
-        yazi(img, "MESAFEYİ NE BELİRLER?", W / 2, 330, 96, t=t * 4)
-        ogeler = [("RÜZGÂR", "kıyıya yem taşır", 2), ("DALGA", "dibi bulandırır", 3), ("TABAN", "balığın saklandığı yer", 5)]
-        for i, (b, a, k) in enumerate(ogeler):
+        yazi(img, nd["baslik"], W / 2, 330, 96, t=(t - s.an(i0) + .2) * 4)
+        for j, (b, a, k) in enumerate(ogeler):
             tt = (t - s.an(k)) * 3
             if tt <= 0:
                 continue
-            y = 560 + i * 230
+            y = 560 + j * 230
             cam(img, [120, y - 90, W - 120, y + 90])
             yazi(img, b, W / 2, y - 25, 84, PALETLER[s.palet]["vurgu"], t=tt)
             ImageDraw.Draw(img).text((W / 2, y + 48), a, font=font(40, "alt"), fill=BEYAZ, anchor="mm")
-    ekle("neden", "Rüzgâr, dalga ve deniz tabanı, balığın kıyıya ne kadar yaklaşacağını belirler.", c_neden, pal[3], tur="su")
+    ekle("neden", nd["metin"], c_neden, pal[2], tur="su")
 
-    # 5-7 MERALAR
-    say = ["Bir", "İki", "Üç"]
+    # 4-6 MERALAR
     for i, mm in enumerate(m):
-        mn, mx = aralik(mm.get("buyuk"))
-        k1, k2 = aralik(mm.get("kucuk"))
+        metin = sn["mera"][i]
         yer = mm["mera"] + (f", {mm['il']}" if mm.get("il") and mm["il"] not in mm["mera"] else "")
-        metin = (f"{say[i]}: {mm['mera']}. "
-                 + "Büyük " + kelime("balık", "balık") + " "
-                 + kelime(f"{mn}–{mx}", f"{okunus(mn)} ile {okunus(mx)}") + " metrede. "
-                 + "Küçük balık " + kelime(f"{k1}–{k2}", f"{okunus(k1)} ile {okunus(k2)}") + " metrede. "
-                 + "Takım: " + " ".join(kelime(e, o) for e, o in _takim_parca(mm.get("takim", ""))) + ".")
+        ins = anahtar(metin, "Takım")
 
-        def c_mera(img, t, s, mm=mm, i=i, yer=yer):
+        def c_mera(img, t, s, mm=mm, i=i, yer=yer, ins=ins):
             p = PALETLER[s.palet]
-            # ilerleme cizgileri
             for j in range(3):
                 ImageDraw.Draw(img).rounded_rectangle([300 + j * 165, 200, 450 + j * 165, 212], 6,
                                                       fill=p["vurgu"] if j == i else (255, 255, 255, 110))
             g = motor.yumusak(t * 3)
             ImageDraw.Draw(img).ellipse([90, 250, 190, 350], fill=p["vurgu"])
             ImageDraw.Draw(img).text((140, 302), str(i + 1), font=font(80), fill=KOYU, anchor="mm")
-            ImageDraw.Draw(img).text((215, 268), f"ADIM {i + 1} / 3 · PUAN {mm.get('puan', '')}", font=font(38, "kalin"), fill=BEYAZ)
+            ImageDraw.Draw(img).text((215, 268), f"MERA {i + 1} / 3 · PUAN {mm.get('puan', '')}", font=font(38, "kalin"), fill=BEYAZ)
             ImageDraw.Draw(img).text((215, 312), yer.upper(), font=font(34, "alt"), fill=(235, 235, 235))
             yazi(img, mm["mera"].upper(), W / 2, 470, 150, t=g)
             kesit(img, mm, (110, 620, W - 110, 1060), t - s.an(3), p["vurgu"])
-            ins = s.an(len(s.kelimeler) - 4) if s.kelimeler else 99
-            if t > ins:
-                hap(img, mm.get("takim", ""), W / 2, 1205, 44, zemin=BEYAZ, t=(t - ins) * 3)
-        ekle(f"mera{i + 1}", metin, c_mera, pal[4 + i], ek=.2, tur="manzara_ust")
+            if ins and t > s.an(ins):
+                hap(img, mm.get("takim", ""), W / 2, 1205, 44, zemin=BEYAZ, t=(t - s.an(ins)) * 3)
+        ekle(f"mera{i + 1}", metin, c_mera, pal[3 + i], ek=.2, tur="manzara_ust")
 
-    # 8 SON KONTROL
-    en = m[0]
+    # 7 IPUCLARI (bir dogru, bir yanlis)
+    d_, y_ = sn["ip_d"], sn["ip_y"]
+    baslik, onsoz = sn["onsoz"]
+    metin = f"{onsoz} {d_['metin']} {y_['metin']}"
+    n_on = len(onsoz.split())
+    k1, k2 = anahtar(metin, d_["ab"], n_on), anahtar(metin, d_["aa"], n_on)
+    n_d = n_on + len(d_["metin"].split())
+    k3, k4 = anahtar(metin, y_["ab"], n_d), anahtar(metin, y_["aa"], n_d)
 
     def c_kontrol(img, t, s):
-        yazi(img, "SON KONTROL", W / 2, 300, 130, PALETLER[s.palet]["vurgu"], t=t * 4)
+        yazi(img, baslik, W / 2, 300, 130, PALETLER[s.palet]["vurgu"], t=t * 4)
         cam(img, [90, 430, W - 90, 690])
-        motor.isaret(img, 200, 560, True, (t - s.an(2)) * 3)
-        yazi(img, "RÜZGÂR YÜZÜNE", 590, 520, 70, t=(t - s.an(2)) * 3, en_fazla=640)
-        yazi(img, "KURŞUNU AĞIRLAŞTIR", 590, 610, 62, t=(t - s.an(5)) * 3, en_fazla=640)
+        motor.isaret(img, 200, 560, True, (t - s.an(k1)) * 3)
+        yazi(img, d_["b"], 590, 520, 70, t=(t - s.an(k1)) * 3, en_fazla=640)
+        yazi(img, d_["a"], 590, 610, 62, t=(t - s.an(k2)) * 3, en_fazla=640)
         cam(img, [90, 740, W - 90, 1000])
-        k = 9
-        motor.isaret(img, 200, 870, False, (t - s.an(k)) * 3)
-        yazi(img, "DALGA SERTSE", 590, 830, 70, t=(t - s.an(k)) * 3, en_fazla=640)
-        yazi(img, "KAYAYA ÇIKMA", 590, 920, 62, t=(t - s.an(k + 2)) * 3, en_fazla=640)
-    ekle("kontrol", "Son kontrol: rüzgâr yüzüne esiyorsa kurşunu bir boy ağırlaştır. "
-         "Dalga sertse kayaya çıkma.", c_kontrol, pal[7], tur="su")
+        motor.isaret(img, 200, 870, False, (t - s.an(k3)) * 3)
+        yazi(img, y_["b"], 590, 830, 70, t=(t - s.an(k3)) * 3, en_fazla=640)
+        yazi(img, y_["a"], 590, 920, 62, t=(t - s.an(k4)) * 3, en_fazla=640)
+    ekle("kontrol", metin, c_kontrol, pal[6], tur="su")
 
-    # 9 KAYDET + SORU
+    # 8 KAYDET / UYGULAMA
+    ky = sn["kaydet"]
+    a1, a2, a3 = (anahtar(ky["metin"], x[1]) for x in (ky["s1"], ky["s2"], ky["kutu"]))
+
     def c_kaydet(img, t, s):
-        yazi(img, "KAYDET", W / 2, 360, 190, PALETLER[s.palet]["vurgu"], t=t * 4)
-        yazi(img, "SABAH LAZIM OLUR", W / 2, 520, 90, t=(t - s.an(1)) * 4)
-        k = 5
-        if t > s.an(k):
+        yazi(img, ky["s1"][0], W / 2, 360, 170, PALETLER[s.palet]["vurgu"], t=(t - s.an(a1) + .2) * 4, en_fazla=960)
+        yazi(img, ky["s2"][0], W / 2, 520, 90, t=(t - s.an(a2)) * 4)
+        if t > s.an(a3):
             cam(img, [110, 650, W - 110, 980])
-            yazi(img, "KENDİ MERANI GÖR", W / 2, 740, 86, t=(t - s.an(k)) * 3)
-            hap(img, "KIYIDANAV · ÜCRETSİZ", W / 2, 880, 50, t=(t - s.an(k + 2)) * 3)
-    ekle("kaydet", "Kaydet, sabah lazım olur. Kendi meranı ücretsiz KıyıdanAv uygulamasında gör.", c_kaydet, pal[8])
+            yazi(img, ky["kutu"][0], W / 2, 740, 80, t=(t - s.an(a3)) * 3, en_fazla=800)
+            hap(img, "KIYIDANAV · ÜCRETSİZ", W / 2, 880, 50, t=(t - s.an(a3) - .4) * 3)
+    ekle("kaydet", ky["metin"], c_kaydet, pal[7])
 
-    # 10 SONRAKI
+    # 9 SORU
+    sr = sn["soru"]
+    q2, q3 = anahtar(sr["metin"], sr["a2"]), anahtar(sr["metin"], "Yorumlara")
+
     def c_sonraki(img, t, s):
-        yazi(img, "BİR SONRAKİ KONU", W / 2, 520, 130, t=t * 4)
-        yazi(img, "NE OLSUN?", W / 2, 680, 150, PALETLER[s.palet]["vurgu"], t=(t - s.an(3)) * 4)
-        if t > s.an(5):
-            hap(img, "YORUMLARA YAZ", W / 2, 880, 54, zemin=BEYAZ, t=(t - s.an(5)) * 3)
-    ekle("sonraki", "Bir sonraki konu ne olsun? Yorumlara yaz.", c_sonraki, pal[9], ek=.3)
+        yazi(img, sr["s1"], W / 2, 520, 130, t=t * 4)
+        yazi(img, sr["s2"], W / 2, 680, 150, PALETLER[s.palet]["vurgu"], t=(t - s.an(q2)) * 4)
+        if t > s.an(q3):
+            hap(img, "YORUMLARA YAZ", W / 2, 880, 54, zemin=BEYAZ, t=(t - s.an(q3)) * 3)
+    ekle("sonraki", sr["metin"], c_sonraki, pal[8], ek=.3)
 
-    # 11 LOGO
+    # 10 LOGO
     def c_logo(img, t, s):
         img.paste((255, 255, 255, 255), [0, 0, W, H])
         if logo:
             g = .9 + .1 * motor.yumusak(t * 2.5)
             lg = logo.resize((int(820 * g), int(820 * g * logo.height / logo.width)), Image.LANCZOS)
             img.alpha_composite(lg, (int(W / 2 - lg.width / 2), int(H / 2 - lg.height / 2)))
-    ekle("logo", "", c_logo, pal[10], en_az=2.0, tur="logo")
+    ekle("logo", "", c_logo, pal[9], en_az=2.0, tur="logo")
     return S
 
 
 def aciklama_metni(veri, tarih):
-    """Instagram aciklamasi: kanca, 3 mera, son kontrol, soru, kaydet, uygulama, 5 etiket"""
+    """Instagram aciklamasi: videodaki senaryoyla ayni kanca, 3 mera, ipuclari, soru, kaydet, uygulama, etiketler"""
+    sn = senaryolar.senaryo(veri, tarih)
     ay = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"][tarih.month - 1]
     sayi = ["1️⃣", "2️⃣", "3️⃣"]
-    m = veri["meralar"][:3]
+    m = sn["o"]["m"]
     satir = []
     for i, mm in enumerate(m):
         yer = mm["mera"] + (f" ({mm['il']})" if mm.get("il") and mm["il"] not in mm["mera"] else "")
         mn, mx = aralik(mm.get("buyuk"))
         takim = f" ({mm['takim'].replace(' · ', ', ')})" if mm.get("takim") else ""
         satir.append(f"{sayi[i]} {yer}: büyük balık {mn}–{mx} m{takim}")
+    iller = []
+    for mm in m:
+        e = "#" + re.sub(r"[^\wçğıöşü]", "", (mm.get("il") or "").replace("İ", "i").replace("I", "ı").lower())
+        if len(e) > 2 and e not in iller:
+            iller.append(e)
     return "\n".join([
         f"🎣 BUGÜN BALIK KAÇ METREDE? ({tarih.day} {ay})", "",
-        f"En uzağa attın, tek vuruş yok mu? Sorun yemde değil, mesafede. Bugün {len(m)} merada büyük balığın beklediği mesafe:", "",
+        f"{sn['kanca']['aciklama']} Bugünün en verimli {len(m)} merası (KıyıdanAv · Mera Bilgisi):", "",
         *satir, "",
-        "✅ Rüzgâr yüzüne esiyorsa kurşunu bir boy ağırlaştır.",
-        "❌ Dalga sertse kayaya çıkma.", "",
-        "Bir sonraki konu ne olsun? Yorumlara yaz 👇",
-        "📌 Kaydet, sabah lazım olur. Balık arkadaşına gönder.",
+        sn["ip_d"]["ac"],
+        sn["ip_y"]["ac"], "",
+        sn["soru"]["ac"],
+        sn["kaydet"]["ac"],
         "Kendi meran için ücretsiz KıyıdanAv uygulaması: link profilde.", "",
-        "#balıkavı #kıyıdanav #surfcasting #lrf #balıkçılık"])
+        " ".join(["#balıkavı", "#kıyıdanav", "#surfcasting", "#lrf", "#balıkçılık"] + iller)])
 
-
-def _takim_parca(takim):
-    """'Spin · 30–60 g' -> ekran/okunus kelime ciftleri"""
-    sonuc = []
-    for p in takim.replace("·", " · ").split():
-        if p == "·":
-            continue
-        m_ = re.fullmatch(r"(\d+)[–-](\d+)", p)
-        if m_:
-            sonuc.append((p, f"{okunus(m_[1])} ile {okunus(m_[2])}"))
-        elif p == "g":
-            sonuc.append((p, "gram"))
-        elif p.lower() == "surfcasting":
-            sonuc.append((p, "surf kasting"))
-        elif p.upper() == "LRF":
-            sonuc.append((p, "el ar ef"))
-        else:
-            sonuc.append((p, p))
-    return sonuc
 
 
 # ------------------------------------------------------------------ kare + altyazi
@@ -611,6 +620,11 @@ def uret(tanimlar, cikti, onizle=False):
     wavlar = asyncio.run(hepsi())
     for s in sahne:
         s.sure = round(s.sure * FPS) / FPS
+    # "bir dakikadan kisa" sozu: 59,5 sn'yi asarsa "neden" sahnesi cikarilir
+    if sum(s.sure for s in sahne) > 59.5 and any(s.ad == "neden" for s in sahne):
+        j = next(i for i, s in enumerate(sahne) if s.ad == "neden")
+        print(f"sure {sum(s.sure for s in sahne):.1f} sn > 59,5: neden sahnesi cikarildi")
+        del sahne[j], wavlar[j]
     toplam = sum(s.sure for s in sahne)
     print("paletler:", " ".join(f"{s.ad}={s.palet}" for s in sahne))
     print("sureler:", " ".join(f"{s.ad}={s.sure:.1f}" for s in sahne), f"| toplam {toplam:.1f} sn")
