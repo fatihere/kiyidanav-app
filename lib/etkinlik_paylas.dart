@@ -122,6 +122,8 @@ Future<void> etkinlikPaylasMenusu(BuildContext context, Etkinlik e) async {
     case 'gonderi':
       final hikaye = secim == 'hikaye';
       final origin = Sharer.origin(context);
+      if (hikaye && !await _hikayeRehberi(context)) return;
+      if (!context.mounted) return;
       mesaj.showSnackBar(const SnackBar(content: Text('Görsel hazırlanıyor…'), duration: Duration(seconds: 2)));
       try {
         final png = await EtkinlikGorseli.ciz(e, hikaye: hikaye);
@@ -134,7 +136,7 @@ Future<void> etkinlikPaylasMenusu(BuildContext context, Etkinlik e) async {
         mesaj.showSnackBar(SnackBar(
           duration: const Duration(seconds: 8),
           content: Text(hikaye
-              ? 'Katılım linki panoya kopyalandı. Instagram\'ı seç › Hikâye; "Bağlantı" çıkartmasına yapıştır.'
+              ? 'Link panoya kopyalandı. Instagram › Hikâye › çıkartma › BAĞLANTI › yapıştır; kesikli yere koy.'
               : 'Açıklama ve link panoya kopyalandı. Instagram\'ı seç › Gönderi; açıklamaya yapıştır.'),
         ));
         unawaited(Share.shareXFiles([XFile(f.path, mimeType: 'image/png')], sharePositionOrigin: origin)
@@ -144,6 +146,41 @@ Future<void> etkinlikPaylasMenusu(BuildContext context, Etkinlik e) async {
         mesaj.showSnackBar(const SnackBar(content: Text('Görsel hazırlanamadı. Mesajla paylaşmayı dene.')));
       }
   }
+}
+
+/// Instagram'da görseldeki yazı tıklanmaz; tıklanabilir link için Bağlantı çıkartması adımları.
+/// Instagram uygulamalara hikâyeye link ekleme izni vermediği için bu adım kullanıcıdadır.
+Future<bool> _hikayeRehberi(BuildContext context) async {
+  Widget adim(String no, String metin) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CircleAvatar(radius: 12, backgroundColor: Tide.yosun, child: Text(no, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800))),
+          const SizedBox(width: 10),
+          Expanded(child: Text(metin, style: const TextStyle(height: 1.3))),
+        ]),
+      );
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Link tıklanabilsin'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Instagram hikâyede görseldeki yazıya dokunulamaz. Linkin çalışması için Instagram\'ın "Bağlantı" çıkartmasını eklemelisin:',
+              style: TextStyle(color: Tide.zeytinKoyu)),
+          const SizedBox(height: 14),
+          adim('1', 'Katılım linki panoya kopyalanacak.'),
+          adim('2', 'Açılan menüden Instagram › Hikâye\'yi seç.'),
+          adim('3', 'Üstteki çıkartma simgesine dokun › BAĞLANTI › linki yapıştır › Bitti.'),
+          adim('4', 'Çıkartmayı görseldeki kesikli çerçevenin içine yerleştir ve paylaş.'),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Devam')),
+      ],
+    ),
+  );
+  return r == true;
 }
 
 class _IgSimge extends StatelessWidget {
@@ -304,15 +341,38 @@ class EtkinlikGorseli {
     }
     y += panelH + (hikaye ? 70 : 34) * k;
 
-    // Parlak buton: katılım
+    // Parlak buton. Instagram'da görseldeki yazıya dokunulamaz; tıklanabilir link yalnız "Bağlantı"
+    // çıkartmasıyla olur. Hikâyede butonun altında çıkartma için kesikli bir yer bırakılır.
     final btnH = 118.0 * k;
     final btn = RRect.fromRectAndRadius(Rect.fromLTWH(pad, y, w - pad * 2, btnH), Radius.circular(btnH / 2));
     c.drawRRect(btn.shift(const Offset(0, 10)), Paint()..color = const Color(0xFFB23A00).withValues(alpha: .35));
     c.drawRRect(btn, Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFA24C), _turuncu, Color(0xFFF2541B)]).createShader(btn.outerRect));
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(pad + 30, y + 10, w - pad * 2 - 60, btnH * .38), Radius.circular(btnH)), Paint()..color = Colors.white.withValues(alpha: .22));
-    final bt = _tp('KATILMAK İÇİN LİNKE DOKUN', boy: 40 * k, kalin: true, harf: 1, golge: true);
+    final bt = _tp(hikaye ? 'KATILMAK İÇİN ALTTAKİ LİNKE DOKUN' : 'KATILIM LİNKİ AÇIKLAMADA', boy: (hikaye ? 36 : 40) * k, kalin: true, harf: 1, golge: true);
     bt.paint(c, Offset((w - bt.width) / 2, y + (btnH - bt.height) / 2));
     y += btnH + 26 * k;
+    if (hikaye) {
+      // Aşağı ok + Bağlantı çıkartmasının konacağı kesikli yer
+      final ok = Path()
+        ..moveTo(w / 2 - 30, y)
+        ..lineTo(w / 2 + 30, y)
+        ..lineTo(w / 2, y + 34)
+        ..close();
+      c.drawPath(ok, Paint()..color = Colors.white);
+      y += 50;
+      final yer = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w / 2, y + 66), width: 620, height: 132), const Radius.circular(36));
+      c.drawRRect(yer, Paint()..color = Colors.white.withValues(alpha: .16));
+      final kesik = Paint()
+        ..color = Colors.white.withValues(alpha: .85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4;
+      for (final m in (Path()..addRRect(yer)).computeMetrics()) {
+        for (double d = 0; d < m.length; d += 34) {
+          c.drawPath(m.extractPath(d, math.min(d + 20, m.length)), kesik);
+        }
+      }
+      y += 132 + 30;
+    }
     final adres = _tp(etkinlikKisaAdres(e.id), boy: 40 * k, kalin: true, golge: true);
     adres.paint(c, Offset((w - adres.width) / 2, y));
     y += adres.height + 10;
