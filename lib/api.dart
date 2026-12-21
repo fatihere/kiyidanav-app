@@ -136,13 +136,18 @@ class Api {
 
   /// [bait]: yem önerisinden gelen arama — sunucu tatlı su (alabalık vb.) ürünlerini eler.
   /// [category]: verilirse sonuçlar yalnızca o kategori ve alt kategorilerinden gelir.
-  static Future<PageResult> search(String q, {int page = 1, bool bait = false, int category = 0}) => _withDemo(
+  /// [filtre] ve [sort]: kategori ekranındakiyle aynı (marka, renk, min, max, stok) — 1.23.0 arama filtresi
+  static Future<PageResult> search(String q,
+          {int page = 1, bool bait = false, int category = 0, String? sort, Map<String, String> filtre = const {}}) =>
+      _withDemo(
         () async => PageResult.fromJson(await _get({
               'a': 'search',
               'q': q,
               'page': '$page',
               if (bait) 'yem': '1',
               if (category > 0) 'category': '$category',
+              if (sort != null) 'sort': sort,
+              ...filtre,
             })),
         () => DemoData.search(q),
       );
@@ -150,6 +155,10 @@ class Api {
   /// Kategorideki filtre seçenekleri (alt kategori, marka, renk, fiyat aralığı)
   static Future<KategoriFiltre> filtreler(int category) async =>
       KategoriFiltre.fromJson(await _get({'a': 'filtreler', 'category': '$category'}));
+
+  /// Arama sonuçlarına göre filtre seçenekleri (kategori, marka, renk, fiyat aralığı) — 1.23.0
+  static Future<KategoriFiltre> aramaFiltreleri(String q) async =>
+      KategoriFiltre.fromJson(await _get({'a': 'filtreler', 'q': q}));
 
   static Future<ProductDetail> product(int id) => _withDemo(
       () async => ProductDetail.fromJson(

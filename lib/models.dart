@@ -38,9 +38,11 @@ class KategoriFiltre {
   final List<Category> altlar;
   final List<FiltreSecenek> markalar;
   final List<FiltreSecenek> renkler;
+  /// 1.23.0: yalnız arama filtresinde (a=filtreler&q=): sonuçların dağıldığı kategoriler
+  final List<FiltreSecenek> kategoriler;
   final int fiyatMin;
   final int fiyatMax;
-  const KategoriFiltre({this.altlar = const [], this.markalar = const [], this.renkler = const [], this.fiyatMin = 0, this.fiyatMax = 0});
+  const KategoriFiltre({this.altlar = const [], this.markalar = const [], this.renkler = const [], this.kategoriler = const [], this.fiyatMin = 0, this.fiyatMax = 0});
 
   factory KategoriFiltre.fromJson(Map<String, dynamic> j) {
     List<T> l<T>(String k, T Function(Map<String, dynamic>) f) =>
@@ -49,6 +51,7 @@ class KategoriFiltre {
       altlar: l('altlar', Category.fromJson),
       markalar: l('markalar', FiltreSecenek.fromJson),
       renkler: l('renkler', FiltreSecenek.fromJson),
+      kategoriler: l('kategoriler', FiltreSecenek.fromJson),
       fiyatMin: _i(j['fiyat_min']),
       fiyatMax: _i(j['fiyat_max']),
     );
