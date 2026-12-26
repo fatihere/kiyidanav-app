@@ -8,7 +8,7 @@ gunluk_v2.py'nin cizim/ses/uretim islevlerini kullanir. Hata verirse gunluk_reel
   python kisa.py secilen.json cikti.mp4 --tarih 2026-12-26 --font DIR --logo logo.jpg --arkaplan atis.mp4 [--aciklama a.txt] [--onizle]
 """
 import argparse, datetime as dt, json, os, re, subprocess, sys
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gunluk_v2 as g  # noqa: E402
@@ -125,7 +125,45 @@ def plan(kurgu, t):
     return img.resize((W, H), Image.BICUBIC, box=(x, y, x + cw, y + ch))
 
 
+# Gercek av fotografi (26.12.2026, kullanici verdi; isimler ve hesaplar onun yazdigi gibi). Yalniz ayni gunun atis videosuyla kullanilir.
+SONUC = {"atis2": dict(foto="sonuc_atis2.jpg", ust="MERAYA BAKTIK", alt="BALIĞI ALDIK", b="balığı", metin=f"Biz {KAV_DA} meraya baktık, balığı aldık!",
+                       etiket=[(285, "Fatih Eren YÜKSEL", "Kiyidanav", (255, 255, 255)), (795, "Halil İbrahim ÖZTÜRK", "Kiyidabirivar", (255, 140, 40))])}
+
+
+def sonuc_foto():
+    """Fotograf kirpilmadan, y=40'tan; cevresi ayni fotografin bulanigi. Etiketler dizlerin altinda: yuz, balik ve altyazi kapanmaz."""
+    if not hasattr(sonuc_foto, "img"):
+        b = SONUC[KLIP]
+        f = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), b["foto"])).convert("RGB").resize((W, 1440), Image.LANCZOS)
+        img = f.resize((W * H // 1440, H)).crop(((W * H // 1440 - W) // 2, 0, (W * H // 1440 + W) // 2, H)).filter(ImageFilter.GaussianBlur(30))
+        img = Image.blend(img, Image.new("RGB", (W, H), (8, 12, 22)), .35)
+        maske = Image.new("L", (W, 1440), 255)
+        dm = ImageDraw.Draw(maske)
+        for i in range(90):  # ust ve alt kenar yumusak gecis
+            dm.line([(0, i), (W, i)], fill=int(255 * i / 90))
+            dm.line([(0, 1439 - i), (W, 1439 - i)], fill=int(255 * i / 90))
+        img.paste(f, (0, 40), maske)
+        img = img.convert("RGBA")
+        d = ImageDraw.Draw(img)
+        for x, ad, hesap, renk in b["etiket"]:
+            f1, f2 = g.font(44), g.font(36, "alt")
+            en = max(f1.getlength(ad), f2.getlength(hesap)) / 2 + 26
+            d.polygon([(x - 18, 872), (x + 18, 872), (x, 848)], fill=renk)
+            d.rounded_rectangle([x - en, 870, x + en, 980], 20, fill=(10, 16, 28), outline=renk, width=5)
+            d.text((x, 906), ad, font=f1, fill=g.BEYAZ, anchor="mm")
+            d.text((x, 950), hesap, font=f2, fill=renk, anchor="mm")
+        sonuc_foto.img = img
+    return sonuc_foto.img.copy()
+
+
 def kare(s, t, genel_t, toplam):
+    if s.tur == "foto":
+        img = sonuc_foto()
+        s.ciz(img, t, s)
+        ImageDraw.Draw(img).text((W / 2, 110), g.HESAP, font=g.font(34, "alt"), fill=(255, 255, 255, 230), anchor="mm")
+        g.altyazi(img, s, t)
+        ImageDraw.Draw(img).rectangle([0, 0, int(W * genel_t / toplam), 9], fill=g.PALETLER[s.palet]["vurgu"])
+        return img.convert("RGB")
     if s.tur != "plan":
         return _eski_kare(s, t, genel_t, toplam)
     img = plan(s.kurgu, t)
@@ -188,6 +226,16 @@ def sahneler(veri, tarih, logo):
             if mm.get("takim") and t > s.an(ib) + .5:
                 g.hap(img, mm["takim"], W / 2, 1205, 44, zemin=g.BEYAZ, t=(t - s.an(ib) - .5) * 3)
         ekle(f"mera{i + 1}", metin, c_mera, pal[3 + i], "manzara_ust")
+
+    # gercek sonuc fotografi (yalniz fotografi olan atis videosunda)
+    if KLIP in SONUC:
+        b = SONUC[KLIP]
+        ib2 = bul(b["metin"], b["b"])
+
+        def c_sonuc(img, t, s):
+            g.yazi(img, b["ust"], W / 2, 205, 100)
+            g.yazi(img, b["alt"], W / 2, 305, 110, (255, 140, 40), t=(t - s.an(ib2) + .1) * 4)
+        ekle("sonuc", b["metin"], c_sonuc, pal[6], "foto", ek=.4)
 
     # 5 son: ipucu + uygulama + soru (gercek goruntu ustunde)
     son = f"{ip['metin']} {uy['metin']} {sr['metin']}"
