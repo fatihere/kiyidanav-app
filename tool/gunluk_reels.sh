@@ -49,10 +49,14 @@ V2=tool/gunluk_reels_v2
 if [ "${GUNLUK_REELS_V2:-1}" = "1" ]; then
   TARIH=$(date +%F)
   rm -rf "$CIKTI/v2" && mkdir -p "$CIKTI/v2"
-  if python3 "$V2/gunluk_v2.py" "$CIKTI/secilen.json" "$CIKTI/v2/gunluk_reels.mp4" --tarih "$TARIH" --font "$FONT" \
-       --logo "$V2/logo.jpg" --arkaplan "$V2/atis.mp4" --aciklama "$CIKTI/v2/aciklama.txt" \
+  # 26.12.2026 kısa hikâyeli biçim (kisa.py, ~23 sn) asıl biçimdir; hata verirse ya da GUNLUK_REELS_KISA=0 ise uzun biçim (gunluk_v2.py) üretilir.
+  uret_v2() {
+    python3 "$V2/$1" "$CIKTI/secilen.json" "$CIKTI/v2/gunluk_reels.mp4" --tarih "$TARIH" --font "$FONT" \
+      --logo "$V2/logo.jpg" --arkaplan "$V2/atis.mp4" --aciklama "$CIKTI/v2/aciklama.txt"
+  }
+  if { { [ "${GUNLUK_REELS_KISA:-1}" = "1" ] && uret_v2 kisa.py; } || { echo "::notice::Uzun biçim üretiliyor (kısa biçim kapalı ya da üretilemedi)."; uret_v2 gunluk_v2.py; }; } \
      && python3 "$V2/kapak.py" "$CIKTI/secilen.json" --tarih "$TARIH" --font "$FONT" --cikti "$CIKTI/v2/kapak.jpg" \
-     && [ "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$CIKTI/v2/gunluk_reels.mp4" | cut -d. -f1)" -ge 20 ] \
+     && [ "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$CIKTI/v2/gunluk_reels.mp4" | cut -d. -f1)" -ge 15 ] \
      && [ -s "$CIKTI/v2/aciklama.txt" ]; then
     mv "$CIKTI/gunluk_reels.mp4" "$CIKTI/eski_bicim.mp4"; cp "$CIKTI/aciklama.txt" "$CIKTI/eski_aciklama.txt"
     mv "$CIKTI/v2/gunluk_reels.mp4" "$CIKTI/gunluk_reels.mp4"
