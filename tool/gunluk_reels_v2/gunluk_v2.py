@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import aciklama_kelime  # aciklamadaki uygulama + site anahtar kelimeleri
 import motor  # seslendirme + kelime zamanlari (Ahmet +26%)
 import senaryolar  # 17.12.2026: her gun degisen anlatim havuzu
 from senaryolar import aralik, kelime, okunus  # noqa: F401  (kapak.py g.aralik kullanir)
@@ -489,21 +490,10 @@ def aciklama_metni(veri, tarih):
         mn, mx = aralik(mm.get("buyuk"))
         takim = f" ({mm['takim'].replace(' · ', ', ')})" if mm.get("takim") else ""
         satir.append(f"{sayi[i]} {yer}: büyük balık {mn}–{mx} m{takim}")
-    iller = []
-    for mm in m:
-        e = "#" + re.sub(r"[^\wçğıöşü]", "", (mm.get("il") or "").replace("İ", "i").replace("I", "ı").lower())
-        if len(e) > 2 and e not in iller:
-            iller.append(e)
     return "\n".join([
-        f"🎣 BUGÜN BALIK KAÇ METREDE? ({tarih.day} {ay})", "",
-        f"{sn['kanca']['aciklama']} Bugünün en verimli {len(m)} merası (KıyıdanAv · Mera Bilgisi):", "",
-        *satir, "",
-        sn["ip_d"]["ac"],
-        sn["ip_y"]["ac"], "",
-        sn["soru"]["ac"],
-        sn["kaydet"]["ac"],
-        "Kendi meran için ücretsiz KıyıdanAv uygulaması: link profilde.", "",
-        " ".join(["#balıkavı", "#kıyıdanav", "#surfcasting", "#lrf", "#balıkçılık"] + iller)])
+        aciklama_kelime.baslik(f"{tarih.day} {ay}"), "", sn["kanca"]["aciklama"], "", aciklama_kelime.durum(m), *satir, "",
+        sn["ip_d"]["ac"], sn["ip_y"]["ac"], "", *aciklama_kelime.bolum(m, tarih), "",
+        sn["soru"]["ac"], sn["kaydet"]["ac"], "", aciklama_kelime.etiketler(m)])
 
 
 

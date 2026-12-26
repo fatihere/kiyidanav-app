@@ -40,18 +40,20 @@ Future<void> _font(String aile, String yol) async {
 
 
 String aciklama(List<MeraGunu> uc, DateTime now) {
-  final b = StringBuffer('🎣 Bugün balık kaç metrede? ${kucukHarf(gunAdi(now))}\n\n');
+  final b = StringBuffer('🎣 Bugün balık kaç metrede? Kıyıdan balık avı için günün meraları, ${kucukHarf(gunAdi(now))}\n\n');
   for (var i = 0; i < uc.length; i++) {
     final m = uc[i];
     b.writeln('${i + 1}) ${m.spot.name}${m.il.isNotEmpty ? ' (${m.il})' : ''}: büyük balık ${m.firtina ? "bugün yok, kıyıdan uzak dur" : m.k.buyuk}, '
         'küçük balık ${m.k.kucuk} · ${m.k.takim} · rüzgâr ${m.r.effectiveWind.round()} km/s ${kucukHarf(m.r.windFrom)}'
         '${m.spot.strait ? "" : ", dalga ${ondalik(m.r.effectiveWave)} m"}');
   }
-  b.writeln('\n📲 Senin meranda balık bugün kaç metrede? Rüzgâr, dalga, mesafe ve takım önerisi KıyıdanAv uygulamasında, '
-      'Türkiye kıyıları için canlı. Ücretsiz indir: link profilde 👆');
+  b.writeln('\n📲 Senin meranda balık bugün kaç metrede? Rüzgâr, dalga, mesafe ve takım önerisi KıyıdanAv mobil uygulamasında, '
+      'Türkiye kıyıları için canlı. Ücretsiz indir: kiyidanav.com/uygulama · link profilde 👆');
   b.writeln('✅ Balık kaç metrede  ✅ Canlı mera raporu  ✅ Kıyıdabiri asistanı  (Google Play · App Store)');
+  b.writeln('🛒 Surf, spin ve LRF olta takımı, olta kamışı, olta makinesi, misina ve suni yem: balık av malzemeleri Kiyidanav.com mağazasında.');
   final etiket = {for (final m in uc) if (m.il.isNotEmpty) '#${kucukHarfTr(m.il).replaceAll(' ', '')}'};
-  b.write('\n#balıkavı ${etiket.isEmpty ? '#istanbul' : etiket.join(' ')} #kıyıdanav #levrek #lüfer #spin #lrf #surfcasting #balıkçılık #olta #balıkçılıkuygulaması');
+  // Instagram bir gönderide en çok 5 etiket kabul ediyor
+  b.write('\n#kıyıdanav #balıkavı #surfcasting ${etiket.isEmpty ? '#istanbul' : etiket.take(2).join(' ')}');
   return b.toString();
 }
 

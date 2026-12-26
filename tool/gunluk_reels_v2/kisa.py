@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gunluk_v2 as g  # noqa: E402
-import motor, senaryolar  # noqa: E402
+import aciklama_kelime, motor, senaryolar  # noqa: E402
 from senaryolar import KAV, KAV_DA, SORULAR, ara, aralik, sayi, sec  # noqa: E402
 
 W, H, FPS = g.W, g.H, g.FPS
@@ -269,18 +269,15 @@ def sahneler(veri, tarih, logo):
 def aciklama_metni(veri, tarih):
     sn = senaryo(veri, tarih)
     ay = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"][tarih.month - 1]
-    satir, iller = [], []
+    satir = []
     for i, mm in enumerate(sn["o"]["m"]):
         yer = mm["mera"] + (f" ({mm['il']})" if mm.get("il") and mm["il"] not in mm["mera"] else "")
         mn, mx = aralik(mm["buyuk"])
         satir.append(f"{['1️⃣', '2️⃣', '3️⃣'][i]} {yer}: büyük balık {mn}–{mx} m" + (f" ({mm['takim'].replace(' · ', ', ')})" if mm.get("takim") else ""))
-        e = "#" + re.sub(r"[^\wçğıöşü]", "", (mm.get("il") or "").replace("İ", "i").replace("I", "ı").lower())
-        if len(e) > 2 and e not in iller:
-            iller.append(e)
+    m = sn["o"]["m"]
     return "\n".join([
-        f"🎣 BUGÜN BALIK KAÇ METREDE? ({tarih.day} {ay})", "", sn["hikaye"]["ac"], "", *satir, "", sn["ip"]["ac"], "", sn["soru"]["ac"],
-        "📲 Kendi meran için ücretsiz KıyıdanAv: kiyidanav.com/uygulama · link profilde.", "",
-        " ".join(["#balıkavı", "#kıyıdanav", "#surfcasting"] + iller)])
+        aciklama_kelime.baslik(f"{tarih.day} {ay}"), "", sn["hikaye"]["ac"], "", aciklama_kelime.durum(m), *satir, "", sn["ip"]["ac"], "",
+        *aciklama_kelime.bolum(m, tarih), "", sn["soru"]["ac"], "", aciklama_kelime.etiketler(m)])
 
 
 if __name__ == "__main__":
