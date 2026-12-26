@@ -50,11 +50,14 @@ if [ "${GUNLUK_REELS_V2:-1}" = "1" ]; then
   TARIH=$(date +%F)
   rm -rf "$CIKTI/v2" && mkdir -p "$CIKTI/v2"
   # 26.12.2026 kısa hikâyeli biçim (kisa.py, ~23 sn) asıl biçimdir; hata verirse ya da GUNLUK_REELS_KISA=0 ise uzun biçim (gunluk_v2.py) üretilir.
-  uret_v2() {
-    python3 "$V2/$1" "$CIKTI/secilen.json" "$CIKTI/v2/gunluk_reels.mp4" --tarih "$TARIH" --font "$FONT" \
-      --logo "$V2/logo.jpg" --arkaplan "$V2/atis.mp4" --aciklama "$CIKTI/v2/aciklama.txt"
+  # Açılış videosu: Cumartesi atis2.mp4, Çarşamba ve diğer günler atis.mp4. Öbür videolu sürüm gunluk_reels_b.mp4 olarak ayrıca gönderilir (panelde seçenek).
+  KLIP=atis; KLIP_B=atis2
+  if [ "$(date +%u)" = 6 ]; then KLIP=atis2; KLIP_B=atis; fi
+  uret_v2() {  # $1 betik, $2 açılış videosu, $3 çıktı
+    python3 "$V2/$1" "$CIKTI/secilen.json" "$CIKTI/v2/$3" --tarih "$TARIH" --font "$FONT" \
+      --logo "$V2/logo.jpg" --arkaplan "$V2/$2.mp4" --aciklama "$CIKTI/v2/aciklama.txt"
   }
-  if { { [ "${GUNLUK_REELS_KISA:-1}" = "1" ] && uret_v2 kisa.py; } || { echo "::notice::Uzun biçim üretiliyor (kısa biçim kapalı ya da üretilemedi)."; uret_v2 gunluk_v2.py; }; } \
+  if { { [ "${GUNLUK_REELS_KISA:-1}" = "1" ] && uret_v2 kisa.py "$KLIP" gunluk_reels.mp4; } || { echo "::notice::Uzun biçim üretiliyor (kısa biçim kapalı ya da üretilemedi)."; uret_v2 gunluk_v2.py "$KLIP" gunluk_reels.mp4; }; } \
      && python3 "$V2/kapak.py" "$CIKTI/secilen.json" --tarih "$TARIH" --font "$FONT" --cikti "$CIKTI/v2/kapak.jpg" \
      && [ "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$CIKTI/v2/gunluk_reels.mp4" | cut -d. -f1)" -ge 15 ] \
      && [ -s "$CIKTI/v2/aciklama.txt" ]; then
@@ -63,7 +66,13 @@ if [ "${GUNLUK_REELS_V2:-1}" = "1" ]; then
     mv "$CIKTI/v2/aciklama.txt" "$CIKTI/aciklama.txt"
     mv "$CIKTI/v2/kapak.jpg" "$CIKTI/kapak.jpg"
     rm -f "$CIKTI/muzik.txt"  # yeni biçim seslendirmeli: üstüne müzik eklenmez
-    echo "yeni biçim kullanıldı"
+    echo "yeni biçim kullanıldı: $KLIP"; echo "$KLIP" > "$CIKTI/klip.txt"
+    if [ "${GUNLUK_REELS_KISA:-1}" = "1" ] && uret_v2 kisa.py "$KLIP_B" gunluk_reels_b.mp4; then
+      mv "$CIKTI/v2/gunluk_reels_b.mp4" "$CIKTI/gunluk_reels_b.mp4"; echo "$KLIP_B" > "$CIKTI/klip_b.txt"
+      echo "ikinci sürüm hazır: $KLIP_B"
+    else
+      echo "::warning::İkinci sürüm ($KLIP_B) üretilemedi; yalnız ilk video gönderilecek."
+    fi
   else
     echo "::warning::Yeni biçim üretilemedi; eski biçim video gönderiliyor."
   fi

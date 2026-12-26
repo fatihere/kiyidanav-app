@@ -17,14 +17,26 @@ from senaryolar import KAV, KAV_DA, SORULAR, ara, aralik, sayi, sec  # noqa: E40
 
 W, H, FPS = g.W, g.H, g.FPS
 
-# Kurgu: (sahne ani, atis.mp4 sn, yakinlastirma, merkez x, merkez y, hiz). Atis 2,3-3,6. saniyelerde.
-KURGU = {
-    "atis":    [(0.0, 2.35, 1.00, .50, .50, 1.0), (2.0, 5.2, 1.45, .30, .56, .8)],
-    "atis_yk": [(0.0, 2.35, 1.40, .62, .52, 1.0), (2.0, 5.2, 1.00, .50, .50, .8)],
-    "bekle":   [(0.0, 5.0, 1.55, .38, .55, .8), (2.0, 2.35, 1.00, .50, .50, 1.0)],
-    "genis":   [(0.0, 5.4, 1.00, .50, .50, .8), (2.0, 2.35, 1.40, .62, .52, 1.0)],
-    "son":     [(0.0, 6.9, 1.15, .45, .55, .55)],
+# Kurgu, atis videosuna gore: (sahne ani, videodaki sn, yakinlastirma, merkez x, merkez y, hiz).
+# atis.mp4: atis 2,3-3,6. sn. atis2.mp4 (26.12.2026): atis 2,3-2,8. sn; 6,0-6,4 arasi hizli yakinlasma var, planlar bunu kesmez.
+KURGULAR = {
+    "atis": {
+        "atis":    [(0.0, 2.35, 1.00, .50, .50, 1.0), (2.0, 5.2, 1.45, .30, .56, .8)],
+        "atis_yk": [(0.0, 2.35, 1.40, .62, .52, 1.0), (2.0, 5.2, 1.00, .50, .50, .8)],
+        "bekle":   [(0.0, 5.0, 1.55, .38, .55, .8), (2.0, 2.35, 1.00, .50, .50, 1.0)],
+        "genis":   [(0.0, 5.4, 1.00, .50, .50, .8), (2.0, 2.35, 1.40, .62, .52, 1.0)],
+        "son":     [(0.0, 6.9, 1.15, .45, .55, .55)],
+    },
+    "atis2": {
+        "atis":    [(0.0, 1.75, 1.60, .66, .50, 1.0), (2.2, 4.0, 1.35, .52, .50, .45)],
+        "atis_yk": [(0.0, 1.90, 1.70, .68, .50, 1.0), (2.0, 3.6, 1.00, .50, .50, .5)],
+        "bekle":   [(0.0, 6.42, 1.00, .50, .50, .35), (2.0, 1.75, 1.60, .66, .50, 1.0)],
+        "genis":   [(0.0, 3.4, 1.00, .50, .50, .8), (2.0, 1.75, 1.60, .66, .50, 1.0)],
+        "son":     [(0.0, 2.9, 1.25, .50, .50, .36)],
+    },
 }
+KLIP = "atis"           # --arkaplan dosyasinin adi
+KESIM = {"atis2": 5.95}  # bu saniyeden once baslayan plan bu saniyeyi gecmez
 
 
 def hikayeler(o):
@@ -98,10 +110,15 @@ _eski_kare = g.kare
 
 
 def plan(kurgu, t):
-    b, kaynak, z, mx, my, hiz = [k for k in KURGU[kurgu] if t >= k[0]][-1]
+    b, kaynak, z, mx, my, hiz = [k for k in KURGULAR[KLIP][kurgu] if t >= k[0]][-1]
     ad = sorted(os.listdir(KARELER)) if not hasattr(plan, "ad") else plan.ad
     plan.ad = ad
-    img = Image.open(os.path.join(KARELER, ad[min(int((kaynak + (t - b) * hiz) * FPS), len(ad) - 1)])).convert("RGBA")
+    kesim = KESIM.get(KLIP, 1e9)
+    konum = min((kaynak + (t - b) * hiz) * FPS, kesim * FPS if kaynak < kesim else 1e9, len(ad) - 1)
+    ac = lambda n: Image.open(os.path.join(KARELER, ad[min(n, len(ad) - 1)])).convert("RGBA")  # noqa: E731
+    img = ac(int(konum))
+    if hiz <= .5 and konum % 1:  # agir cekimde kareler takilmasin: iki kare arasi gecis
+        img = Image.blend(img, ac(int(konum) + 1), konum % 1)
     z *= 1 + .012 * (t - b)  # cok yavas yaklasma: goruntu bitse de sahne donmasin
     cw, ch = W / z, H / z
     x, y = min(max(mx * W - cw / 2, 0), W - cw), min(max(my * H - ch / 2, 0), H - ch)
@@ -215,7 +232,7 @@ def aciklama_metni(veri, tarih):
             iller.append(e)
     return "\n".join([
         f"🎣 BUGÜN BALIK KAÇ METREDE? ({tarih.day} {ay})", "", sn["hikaye"]["ac"], "", *satir, "", sn["ip"]["ac"], "", sn["soru"]["ac"],
-        "📲 Kendi meran için ücretsiz KıyıdanAv uygulaması: link profilde.", "",
+        "📲 Kendi meran için ücretsiz KıyıdanAv: kiyidanav.com/uygulama · link profilde.", "",
         " ".join(["#balıkavı", "#kıyıdanav", "#surfcasting"] + iller)])
 
 
@@ -232,10 +249,13 @@ if __name__ == "__main__":
     a = ap.parse_args()
     g.FONT_DIR = a.font
     g.kare = kare
+    KLIP = os.path.splitext(os.path.basename(a.arkaplan))[0]
+    if KLIP not in KURGULAR:
+        sys.exit(f"{KLIP}: kurgu tanimli degil (KURGULAR)")
     veri, tarih = json.load(open(a.secilen, encoding="utf-8")), dt.date.fromisoformat(a.tarih)
     if a.aciklama:
         open(a.aciklama, "w", encoding="utf-8").write(aciklama_metni(veri, tarih) + "\n")
-    KARELER = os.path.join(os.path.dirname(os.path.abspath(a.cikti)), "kisa_kareler")
+    KARELER = os.path.join(os.path.dirname(os.path.abspath(a.cikti)), "kisa_kareler_" + KLIP)
     os.makedirs(KARELER, exist_ok=True)
     if not os.listdir(KARELER):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a.arkaplan, "-vf",

@@ -106,8 +106,16 @@ jobs:
               -F "muzik=$(cat build/gunluk_reels/muzik.txt 2>/dev/null)" \
               https://www.kiyidanav.com/instagram/gunluk_reels_al.php
           }
-          KOD=$(gonder build/gunluk_reels/gunluk_reels.mp4 build/gunluk_reels/aciklama.txt "${KAPAK[@]}")
+          # 26.12.2026: aynı istekte ikinci sürüm (öbür atış videosu) da gider; panelde seçenek olarak görünür
+          IKINCI=(); [ -s build/gunluk_reels/gunluk_reels_b.mp4 ] && IKINCI=(-F "video_b=@build/gunluk_reels/gunluk_reels_b.mp4;type=video/mp4" -F "klip_b=$(cat build/gunluk_reels/klip_b.txt)")
+          KLIP=(); [ -s build/gunluk_reels/klip.txt ] && KLIP=(-F "klip=$(cat build/gunluk_reels/klip.txt)")
+          KOD=$(gonder build/gunluk_reels/gunluk_reels.mp4 build/gunluk_reels/aciklama.txt "${KAPAK[@]}" "${KLIP[@]}" "${IKINCI[@]}") || true
           echo "HTTP $KOD"; head -c 2000 yanit.txt; echo
+          if [ "$KOD" != "200" ] && [ "${#IKINCI[@]}" -gt 0 ]; then
+            echo "::warning::İki sürüm birlikte gönderilemedi (HTTP $KOD); yalnız ilk video gönderiliyor."
+            KOD=$(gonder build/gunluk_reels/gunluk_reels.mp4 build/gunluk_reels/aciklama.txt "${KAPAK[@]}" "${KLIP[@]}")
+            echo "HTTP $KOD"; head -c 2000 yanit.txt; echo
+          fi
           # yeni biçim (büyük dosya) reddedilirse eski biçimle bir kez daha dene: gün boş geçmesin
           if [ "$KOD" != "200" ] && [ -s build/gunluk_reels/eski_bicim.mp4 ]; then
             echo "::warning::Yeni biçim gönderilemedi (HTTP $KOD); eski biçim gönderiliyor."
