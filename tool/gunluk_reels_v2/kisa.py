@@ -261,8 +261,7 @@ def sahneler(veri, tarih, logo):
     # 6 logo
     def c_logo(img, t, s):
         if logo:
-            lg = logo.resize((820, int(820 * logo.height / logo.width)), Image.LANCZOS)
-            img.alpha_composite(lg, (int(W / 2 - lg.width / 2), int(H / 2 - lg.height / 2)))
+            img.paste(g.logo_tam(logo))
     ekle("logo", "", c_logo, pal[9], "logo", en_az=1.0)
     return S
 

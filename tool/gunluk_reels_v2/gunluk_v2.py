@@ -472,9 +472,7 @@ def sahneler(veri, tarih, logo):
     def c_logo(img, t, s):
         img.paste((255, 255, 255, 255), [0, 0, W, H])
         if logo:
-            g = .9 + .1 * motor.yumusak(t * 2.5)
-            lg = logo.resize((int(820 * g), int(820 * g * logo.height / logo.width)), Image.LANCZOS)
-            img.alpha_composite(lg, (int(W / 2 - lg.width / 2), int(H / 2 - lg.height / 2)))
+            img.paste(logo_tam(logo))
     ekle("logo", "", c_logo, pal[9], en_az=2.0, tur="logo")
     return S
 
@@ -542,6 +540,28 @@ def altyazi(img, s, t):
             renk = GRI if t < bas - .02 else (vurgu if t < bit else BEYAZ)
             d.text((x, ust + i * yuk + yuk / 2), ekran, font=f, fill=renk, anchor="lm")
             x += f.getlength(ekran + " ")
+
+
+def logo_tam(logo):
+    """Logo ekran genisliginde; ust ve alt, logonun kendi koyu dokusuyla dolar (26.12.2026, kullanici istegi: beyaz bosluk yok)."""
+    if not hasattr(logo_tam, "img"):
+        lg = logo.convert("RGB").resize((W, int(W * logo.height / logo.width)), Image.LANCZOS)
+        kose = np.asarray(lg.crop((0, 0, 120, 120)), np.float32)  # sol ust kose: yalniz koyu zemin
+        r = np.random.default_rng(7)
+        ince = r.normal(0, 1, (H, W, 1)) * 1.6
+        kaba = np.asarray(Image.fromarray(r.normal(0, 1, (H // 40, W // 40)).astype(np.float32)).resize((W, H), Image.BICUBIC))[..., None] * 2.2
+        img = Image.fromarray(np.clip(kose.mean((0, 1)) + ince + kaba, 0, 255).astype(np.uint8))
+        maske = Image.new("L", lg.size, 0)  # rozet + olta ucu tam, koseler zemine yumusak gecer
+        o, yc = W / 2, W * .518
+        ImageDraw.Draw(maske).ellipse([o - yc, lg.height / 2 - yc, o + yc, lg.height / 2 + yc], fill=255)
+        m = np.asarray(maske.filter(ImageFilter.GaussianBlur(9)), np.float32)
+        y = np.arange(lg.height)
+        kenar = np.minimum(y, lg.height - 1 - y)[:, None]
+        r2 = np.hypot(np.arange(W)[None, :] - W / 2, (y - lg.height / 2)[:, None])
+        m = m * np.where(r2 < W * .486, np.clip(kenar / 6, 0, 1), np.clip(kenar / 50, 0, 1) ** 1.5)  # halkanin disi yavas kaybolur
+        img.paste(lg, (0, (H - lg.height) // 2), Image.fromarray(m.astype(np.uint8)))
+        logo_tam.img = img.convert("RGBA")
+    return logo_tam.img
 
 
 def kare(s, t, genel_t, toplam):
