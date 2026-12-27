@@ -12,6 +12,7 @@ import '../notices.dart';
 import '../parilti.dart';
 import '../sea_card.dart';
 import '../theme.dart';
+import '../vitrin.dart';
 import '../widgets.dart';
 import 'category_screen.dart';
 import 'catch_screens.dart';
@@ -42,6 +43,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
     _campFor = d;
     return _campPick!;
+  }
+
+  List<VitrinSlaytVeri> _vitrin(HomeData d) => vitrinSec(d.sections, DateTime.now());
+
+  /// Kategorinin vitrin bölümü varsa kutuda (yazılı afiş yerine) o bölümden sade bir ürün resmi görünür
+  Map<int, String> _kategoriResimleri(HomeData d) {
+    final slayt = {for (final v in _vitrin(d)) v.urun.id};
+    return {
+      for (final s in d.sections)
+        for (final p in s.items.where((p) => p.inStock && (p.image ?? '').startsWith('https://') && !slayt.contains(p.id)).take(1))
+          s.id: p.image!,
+    };
   }
 
   @override
@@ -98,6 +111,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   SliverToBoxAdapter(child: _Announcement(Api.config.announcement)),
                 const SliverToBoxAdapter(child: NoticeBanner()),
                 const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                // 1.25.0: renkli ürün vitrini ekranın en üstünde
+                if (data != null && _vitrin(data).isNotEmpty) ...[
+                  SliverToBoxAdapter(child: UrunVitrini(_vitrin(data), key: ValueKey(_vitrin(data).map((v) => v.urun.id).join('-')))),
+                  const SliverToBoxAdapter(child: KargoSeridi()),
+                  const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                ],
                 // 1.20.0: mera kartı yalnız üyelere; üye olmayana kısa davet (mera verisi hiç yüklenmez)
                 SliverToBoxAdapter(
                   child: ValueListenableBuilder<bool>(
@@ -124,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 else ...[
                   _title('Kategoriler'),
-                  SliverToBoxAdapter(child: _CategoryGrid(data!.categories)),
+                  SliverToBoxAdapter(child: CanliKategoriler(data!.categories, resimler: _kategoriResimleri(data))),
                   if (Api.config.features.baitCard) const SliverToBoxAdapter(child: BaitCard(max: 4)),
                   if (Api.config.features.catchList)
                     SliverToBoxAdapter(
@@ -294,60 +313,6 @@ class _Announcement extends StatelessWidget {
   }
 }
 
-class _CategoryGrid extends StatelessWidget {
-  final List<Category> cats;
-  const _CategoryGrid(this.cats);
-
-  @override
-  Widget build(BuildContext context) {
-    if (cats.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
-      height: 124,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        scrollDirection: Axis.horizontal,
-        itemCount: cats.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
-          final c = cats[i];
-          return SizedBox(
-            width: 108,
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () =>
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CategoryScreen(category: c))),
-                child: Column(children: [
-                  Expanded(
-                    child: Container(
-                      width: double.infinity,
-                      color: Colors.white,
-                      padding: const EdgeInsets.all(6),
-                      child: NetImage(c.image, fit: BoxFit.contain),
-                    ),
-                  ),
-                  Container(
-                    width: double.infinity,
-                    color: const Color(0xFFF1EFE6),
-                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 7),
-                    child: Text(c.name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, height: 1.2, fontWeight: FontWeight.w700)),
-                  ),
-                ]),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
 /// Ana sayfa bölümü: çerçeveli kutu + dikkat çeken (ama bağırmayan) başlık şeridi.
 /// Renkler ve boyutlar yönetim panelinden (Görünüm) değiştirilebilir.
 class HomeSectionBox extends StatelessWidget {
@@ -409,20 +374,13 @@ class HomeSectionBox extends StatelessWidget {
     );
   }
 
-  static const _renkler = [
-    [Tide.turuncu, Color(0xFFF79A3B)],
-    [Tide.menuUst, Tide.derinAcik],
-    [Tide.zeytin, Color(0xFF8F8A5A)],
-    [Color(0xFFC0392B), Color(0xFFE5674A)],
-  ];
-
   /// Aynı başlık hep aynı rengi alır (yeniden çizimde renk değişmez)
   static LinearGradient _baslikRengi(String baslik) {
     var h = 0;
     for (final c in baslik.codeUnits) {
       h = (h * 31 + c) & 0x7fffffff;
     }
-    final r = _renkler[h % _renkler.length];
+    final r = vitrinRenkleri[h % vitrinRenkleri.length];
     return LinearGradient(colors: r);
   }
 }
