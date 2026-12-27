@@ -31,6 +31,7 @@ import '../mera.dart';
 import '../modul_kartlari.dart';
 import '../moduller.dart';
 import '../premium.dart';
+import '../puan_iste.dart';
 import '../olcum_sheet.dart';
 import '../olcum_yorum.dart';
 import '../models.dart';
@@ -88,6 +89,7 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
     shellTab.removeListener(_onTab);
     Ambience.on.removeListener(_syncSound);
     Premium.aktif.removeListener(_premiumDegisti);
+    _okumaSayaci?.cancel();
     Ambience.stop();
     super.dispose();
   }
@@ -103,14 +105,32 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _onPlanda = state == AppLifecycleState.resumed;
     _syncSound();
+    _okumaTakip();
   }
 
   bool get _visible => shellTab.value == Shell.tabReport;
+
+  /// 1.24.0: rapor 20 saniye ekranda kalırsa "okundu" sayılır; üçüncü okumada mağazanın puan penceresi istenir
+  Timer? _okumaSayaci;
+  bool _raporEkranda = false;
+
+  void _okumaTakip() {
+    if (!(_onPlanda && _visible && _raporEkranda && memberNotifier.value) || ekranTuru) {
+      _okumaSayaci?.cancel();
+      _okumaSayaci = null;
+      return;
+    }
+    _okumaSayaci ??= Timer(const Duration(seconds: 20), () {
+      unawaited(PuanIste.raporOkundu(
+          sorulabilir: () => mounted && _onPlanda && _visible && (ModalRoute.of(context)?.isCurrent ?? false)));
+    });
+  }
 
   bool _konumSoruldu = false;
 
   void _onTab() {
     _syncSound();
+    _okumaTakip();
     // 1.12.0: Mera Bilgisi ilk açıldığında konumdan otomatik mera
     if (_visible && !_konumSoruldu && !ekranTuru && Api.config.features.location && memberNotifier.value) {
       _konumSoruldu = true;
@@ -134,6 +154,7 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
     if (_forSpot != spotToKey(s)) {
       _forSpot = spotToKey(s);
       _tamam = null;
+      _raporEkranda = false;
       _future = _load(s);
     }
   }
@@ -327,6 +348,12 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
                   recentCatches: data.catches.length,
                   sstChange5d: data.sat?.sstChange5d,
                   chlChangePct: data.sat?.chlChangePct);
+              if (!_raporEkranda) {
+                _raporEkranda = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _okumaTakip();
+                });
+              }
               if (!identical(_widgetData, data)) {
                 _widgetData = data;
                 MeraWidget.fromReport(f, score); // Android ana ekran kartı
