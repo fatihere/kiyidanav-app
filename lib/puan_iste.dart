@@ -47,6 +47,14 @@ class PuanIste {
     }
   }
 
+  /// Değerlendirme kartından mağazaya giden üyeye pencere [tekrarArasi] boyunca yeniden açılmaz.
+  static Future<void> magazayaGidildi({DateTime? simdi}) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setInt(_sorulduKey, (simdi ?? DateTime.now()).millisecondsSinceEpoch);
+    } catch (_) {}
+  }
+
   /// Telefonun saati geri alınmışsa süre dolmuş sayılmaz
   static Duration _gecen(int ms, DateTime now) => Duration(milliseconds: (now.millisecondsSinceEpoch - ms).abs());
 }

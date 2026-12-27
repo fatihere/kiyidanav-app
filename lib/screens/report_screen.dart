@@ -32,6 +32,7 @@ import '../modul_kartlari.dart';
 import '../moduller.dart';
 import '../premium.dart';
 import '../puan_iste.dart';
+import '../puan_karti.dart';
 import '../olcum_sheet.dart';
 import '../olcum_yorum.dart';
 import '../models.dart';
@@ -450,11 +451,16 @@ class _ReportScreenState extends State<ReportScreen> with WidgetsBindingObserver
                 sira.insert(i < 0 ? sira.length : i + 1, yeni);
               }
               sira.removeWhere((k) => Api.config.meraKapali.contains(k));
+              // 1.24.0: değerlendirme kartı "Raporu paylaş"ın altında (o bölüm kapalıysa raporun altında)
+              final puanYeri = sira.contains('paylas') ? 'paylas' : 'rapor';
               return ListView(
                 padding: const EdgeInsets.only(bottom: 32, top: 4),
                 children: [
                   const CevrimdisiSerit(),
-                  for (final k in sira) ...bolumler[k]!(),
+                  for (final k in sira) ...[
+                    ...bolumler[k]!(),
+                    if (k == puanYeri && !ekranTuru) const PuanKarti(),
+                  ],
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                     child: Text(

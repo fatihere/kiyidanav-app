@@ -15,6 +15,7 @@ import 'app_state.dart';
 import 'bait_card.dart' show SearchResultsScreen;
 import 'catches.dart';
 import 'config.dart';
+import 'ekran_turu.dart' show ekranTuru;
 import 'freshwater.dart';
 import 'harita_secici.dart';
 import 'kiyidabiri_beyin.dart';
@@ -24,6 +25,7 @@ import 'mera_oner.dart';
 import 'meralarim.dart';
 import 'models.dart';
 import 'notices.dart';
+import 'puan_karti.dart';
 import 'locate.dart';
 import 'screens/category_screen.dart';
 import 'screens/knots_screen.dart';
@@ -703,6 +705,7 @@ class _KiyidabiriSohbetState extends State<KiyidabiriSohbet> {
   final _yazi = TextEditingController();
   final _kaydir = ScrollController();
   bool _dusunuyor = false;
+  bool _sonHata = false;
   late final KiyidabiriBeyin _b;
 
   @override
@@ -779,11 +782,20 @@ class _KiyidabiriSohbetState extends State<KiyidabiriSohbet> {
     if (!mounted) return;
     setState(() {
       _dusunuyor = false;
+      _sonHata = y.niyet == 'hata';
       _gecmis.add(_Mesaj(true, y.metin, secenekler: y.secenekler, spot: y.spot, gorsel: y.gorsel));
     });
     _asagi();
     unawaited(KiyidabiriSes.konus(y.metin.split('\n').first));
     unawaited(KbKayit.gonder());
+  }
+
+  /// 1.24.0: en az iki soru cevaplandıysa sohbetin altında değerlendirme kartı.
+  /// Cevap yazılırken, hata olunca ve tekne talebi gibi adımlar sürerken çıkmaz.
+  bool get _puanKarti {
+    if (ekranTuru || _dusunuyor || _sonHata) return false;
+    if (_b.adim != KbAdim.serbest && _b.adim != KbAdim.mera && _b.adim != KbAdim.stil) return false;
+    return _gecmis.isNotEmpty && _gecmis.last.robot && _gecmis.where((m) => !m.robot).length >= 2;
   }
 
   static String _maskele(String t) {
@@ -949,9 +961,9 @@ class _KiyidabiriSohbetState extends State<KiyidabiriSohbet> {
         child: ListView.builder(
           controller: _kaydir,
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          itemCount: _gecmis.length + (_dusunuyor ? 1 : 0),
+          itemCount: _gecmis.length + (_dusunuyor || _puanKarti ? 1 : 0),
           itemBuilder: (_, i) {
-            if (i >= _gecmis.length) return const _Yaziyor();
+            if (i >= _gecmis.length) return _dusunuyor ? const _Yaziyor() : const PuanKarti(kenar: 0);
             final m = _gecmis[i];
             final son = i == _gecmis.length - 1;
             return Column(crossAxisAlignment: m.robot ? CrossAxisAlignment.start : CrossAxisAlignment.end, children: [
