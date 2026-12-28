@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aciklama_kelime  # aciklamadaki uygulama + site anahtar kelimeleri
 import motor  # seslendirme + kelime zamanlari (Ahmet +26%)
 import senaryolar  # 17.12.2026: her gun degisen anlatim havuzu
-from senaryolar import aralik, kelime, okunus  # noqa: F401  (kapak.py g.aralik kullanir)
+from senaryolar import aralik, buyut, kelime, okunus  # noqa: F401  (kapak.py g.aralik kullanir)
 
 W, H, FPS = 1080, 1920, 30
 BEYAZ, KOYU, GRI = (255, 255, 255), (12, 16, 26), (150, 160, 175)
@@ -380,7 +380,7 @@ def sahneler(veri, tarih, logo):
             d = ImageDraw.Draw(img)
             d.ellipse([140 + x, y - 42, 224 + x, y + 42], fill=p["vurgu"])
             d.text((182 + x, y + 2), str(j + 1), font=font(64), fill=KOYU, anchor="mm")
-            d.text((250 + x, y + 2), mm["mera"].upper(), font=font(66), fill=BEYAZ, anchor="lm")
+            d.text((250 + x, y + 2), buyut(mm["mera"]), font=font(66), fill=BEYAZ, anchor="lm")
             if mm.get("puan"):
                 d.text((W - 140 + x, y + 2), f"PUAN {mm['puan']}", font=font(40, "kalin"), fill=p["vurgu"], anchor="rm")
     ekle("kopru", kp["metin"], c_kopru, pal[1], tur="su")
@@ -417,8 +417,8 @@ def sahneler(veri, tarih, logo):
             ImageDraw.Draw(img).ellipse([90, 250, 190, 350], fill=p["vurgu"])
             ImageDraw.Draw(img).text((140, 302), str(i + 1), font=font(80), fill=KOYU, anchor="mm")
             ImageDraw.Draw(img).text((215, 268), f"MERA {i + 1} / 3 · PUAN {mm.get('puan', '')}", font=font(38, "kalin"), fill=BEYAZ)
-            ImageDraw.Draw(img).text((215, 312), yer.upper(), font=font(34, "alt"), fill=(235, 235, 235))
-            yazi(img, mm["mera"].upper(), W / 2, 470, 150, t=g)
+            ImageDraw.Draw(img).text((215, 312), buyut(yer), font=font(34, "alt"), fill=(235, 235, 235))
+            yazi(img, buyut(mm["mera"]), W / 2, 470, 150, t=g)
             kesit(img, mm, (110, 620, W - 110, 1060), t - s.an(3), p["vurgu"])
             if ins and t > s.an(ins):
                 hap(img, mm.get("takim", ""), W / 2, 1205, 44, zemin=BEYAZ, t=(t - s.an(ins)) * 3)

@@ -19,6 +19,11 @@ BIR = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dok
 ON = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
 
 
+def buyut(s):
+    """Türkçe büyük harf: i -> İ, ı -> I (Python upper() 'Rize'yi RIZE yapıyordu)"""
+    return s.replace("i", "İ").replace("ı", "I").upper()
+
+
 def okunus(n):
     n = int(n)
     if n == 0:
@@ -156,7 +161,7 @@ def kancalar(o):
                          dict(m="DOĞRU MESAFE", tip="damga", a="doğru")],
                   aciklama="Herkes en uzağa atmaya çalışıyor. Mesele uzaklık değil, doğru mesafe."))
     K.append(dict(id="atis-yetiyor-mu", metin=f"Bugün {eu['mera']} merasında büyük balık {ara(umn, umx)} metrede. Senin atışın oraya yetiyor mu?",
-                  ekran=[dict(m=f"{eu['mera'].upper()}", y=400, boy=110, a="Bugün"),
+                  ekran=[dict(m=f"{buyut(eu['mera'])}", y=400, boy=110, a="Bugün"),
                          dict(m=f"{umn}–{umx} METRE", y=580, boy=170, renk="v", a="büyük"),
                          dict(m="ATIŞIN YETİYOR MU?", y=780, boy=110, a="Senin")],
                   aciklama=f"Bugün {eu['mera']} merasında büyük balık {umn}–{umx} metrede. Senin atışın oraya yetiyor mu?"))

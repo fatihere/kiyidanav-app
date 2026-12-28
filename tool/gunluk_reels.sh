@@ -76,6 +76,18 @@ if [ "${GUNLUK_REELS_V2:-1}" = "1" ]; then
   else
     echo "::warning::Yeni biçim üretilemedi; eski biçim video gönderiliyor."
   fi
+  # 29.12.2026 gece videosu (gece.py: çizimler + gündüz/gece mesafesi): panelde ayrı seçenek, otomatik paylaşılmaz. Üretilemezse
+  # günün videosu etkilenmez. Kapatmak için GUNLUK_REELS_GECE=0.
+  if [ "${GUNLUK_REELS_GECE:-1}" = "1" ]; then
+    if python3 "$V2/gece.py" "$CIKTI/secilen.json" "$CIKTI/v2/gece.mp4" --tarih "$TARIH" --font "$FONT" --logo "$V2/logo.jpg" \
+         --aciklama "$CIKTI/v2/gece_aciklama.txt" --kapak "$CIKTI/v2/gece_kapak.jpg" \
+       && [ "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$CIKTI/v2/gece.mp4" | cut -d. -f1)" -ge 15 ]; then
+      mv "$CIKTI/v2/gece.mp4" "$CIKTI/v2/gece_aciklama.txt" "$CIKTI/v2/gece_kapak.jpg" "$CIKTI/"
+      echo "gece videosu hazır"
+    else
+      echo "::warning::Gece videosu üretilemedi; yalnız günün videosu gönderilecek."
+    fi
+  fi
   rm -rf "$CIKTI/v2"
 fi
 ls -la "$CIKTI"

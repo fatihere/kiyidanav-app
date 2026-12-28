@@ -31,7 +31,7 @@ def kapak_a(veri, tarih, pal):
     g.yazi(img, f"{mn}–{mx} m", W / 2, 830, 250, en_fazla=1000)
     g.kesit(img, m, (130, 1010, W - 130, 1380), 8.639, p["vurgu"])
     motor.balik(img, W * .55, 1250, 150, -1, (20, 24, 32))
-    g.hap(img, f"{m['mera'].upper()} · KIYIDAN AÇIĞA", W / 2, 1490, 44, zemin=p["vurgu"])
+    g.hap(img, f"{g.buyut(m['mera'])} · KIYIDAN AÇIĞA", W / 2, 1490, 44, zemin=p["vurgu"])
     g.yazi(img, "KAYDET · SABAH LAZIM OLUR", W / 2, 1620, 64, g.BEYAZ)
     return img
 
@@ -67,7 +67,7 @@ def kapak_c(veri, tarih, pal):
         d = ImageDraw.Draw(img)
         d.ellipse([125, y - 55, 235, y + 55], fill=p["vurgu"])
         d.text((180, y + 2), str(i + 1), font=g.font(84), fill=g.KOYU, anchor="mm")
-        d.text((270, y - 40), m["mera"].upper(), font=g.font(72), fill=g.BEYAZ, anchor="lm")
+        d.text((270, y - 40), g.buyut(m["mera"]), font=g.font(72), fill=g.BEYAZ, anchor="lm")
         d.text((270, y + 40), m.get("il", ""), font=g.font(38, "alt"), fill=(225, 225, 225), anchor="lm")
         mn, mx = g.aralik(m["buyuk"])
         d.text((W - 125, y + 4), f"{mn}–{mx} m", font=g.font(96), fill=p["vurgu"], anchor="rm")

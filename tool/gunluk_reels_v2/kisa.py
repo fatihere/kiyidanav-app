@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gunluk_v2 as g  # noqa: E402
 import aciklama_kelime, motor, senaryolar  # noqa: E402
-from senaryolar import KAV, KAV_DA, SORULAR, ara, aralik, sayi, sec  # noqa: E402
+from senaryolar import KAV, KAV_DA, SORULAR, ara, aralik, buyut, sayi, sec  # noqa: E402
 
 W, H, FPS = g.W, g.H, g.FPS
 
@@ -59,7 +59,7 @@ def hikayeler(o):
              metin=(f"Güzel atış! Ama balık orada olmayabilir. Bugün {mera} merasında {sayi(n)} metreden başlıyor!" if yakin else
                     f"Güzel atış! Ama bugün yetmeyebilir. En yakın balık {mera} merasında, {sayi(n)} metrede!"),
              kart=[dict(ust="GÜZEL ATIŞ!", alt="AMA BALIK NEREDE?" if yakin else "AMA YETER Mİ?", b="Ama"),
-                   dict(a="Bugün" if yakin else "yakın", ust=mera.upper(), alt=f"{n} METREDE", b=str(n))],
+                   dict(a="Bugün" if yakin else "yakın", ust=buyut(mera), alt=f"{n} METREDE", b=str(n))],
              ac=f"Güzel atış, ama balık orada mı? Bugün {mera} merasında büyük balık {n} metreden başlıyor."),
         dict(id="erken-kalktin", kurgu="genis",
              metin="Erkenden kalktın, meraya indin, eli boş döndün. Çünkü balık, attığın yerde değildi!",
@@ -220,8 +220,8 @@ def sahneler(veri, tarih, logo):
             g.yazi(img, "BUGÜN NEREYE ATMALI?", W / 2, 250, 64)
             d.ellipse([90, 320, 190, 420], fill=p["vurgu"])
             d.text((140, 372), str(i + 1), font=g.font(80), fill=g.KOYU, anchor="mm")
-            d.text((215, 372), yer.upper(), font=g.font(44, "alt"), fill=g.BEYAZ, anchor="lm")
-            g.yazi(img, mm["mera"].upper(), W / 2, 520, 150, t=motor.yumusak(t * 4))
+            d.text((215, 372), buyut(yer), font=g.font(44, "alt"), fill=g.BEYAZ, anchor="lm")
+            g.yazi(img, buyut(mm["mera"]), W / 2, 520, 150, t=motor.yumusak(t * 4))
             g.kesit(img, mm, (110, 660, W - 110, 1080), t - s.an(ib) + .3, p["vurgu"])
             if mm.get("takim") and t > s.an(ib) + .5:
                 g.hap(img, mm["takim"], W / 2, 1205, 44, zemin=g.BEYAZ, t=(t - s.an(ib) - .5) * 3)
