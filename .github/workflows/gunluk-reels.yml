@@ -108,11 +108,13 @@ jobs:
           }
           # 26.12.2026: aynı istekte ikinci sürüm (öbür atış videosu) da gider; panelde seçenek olarak görünür
           IKINCI=(); [ -s build/gunluk_reels/gunluk_reels_b.mp4 ] && IKINCI=(-F "video_b=@build/gunluk_reels/gunluk_reels_b.mp4;type=video/mp4" -F "klip_b=$(cat build/gunluk_reels/klip_b.txt)")
+          # 29.12.2026: gece videosu (gece.py) kendi açıklaması ve kapağıyla gider; panelde ayrı seçenek, otomatik paylaşılmaz
+          [ -s build/gunluk_reels/gece.mp4 ] && IKINCI+=(-F "gece=@build/gunluk_reels/gece.mp4;type=video/mp4" -F "gece_aciklama=@build/gunluk_reels/gece_aciklama.txt;type=text/plain" -F "gece_kapak=@build/gunluk_reels/gece_kapak.jpg;type=image/jpeg")
           KLIP=(); [ -s build/gunluk_reels/klip.txt ] && KLIP=(-F "klip=$(cat build/gunluk_reels/klip.txt)")
           KOD=$(gonder build/gunluk_reels/gunluk_reels.mp4 build/gunluk_reels/aciklama.txt "${KAPAK[@]}" "${KLIP[@]}" "${IKINCI[@]}") || true
           echo "HTTP $KOD"; head -c 2000 yanit.txt; echo
           if [ "$KOD" != "200" ] && [ "${#IKINCI[@]}" -gt 0 ]; then
-            echo "::warning::İki sürüm birlikte gönderilemedi (HTTP $KOD); yalnız ilk video gönderiliyor."
+            echo "::warning::Ek sürümler birlikte gönderilemedi (HTTP $KOD); yalnız ilk video gönderiliyor."
             KOD=$(gonder build/gunluk_reels/gunluk_reels.mp4 build/gunluk_reels/aciklama.txt "${KAPAK[@]}" "${KLIP[@]}")
             echo "HTTP $KOD"; head -c 2000 yanit.txt; echo
           fi
